@@ -1,0 +1,7 @@
+**/node_modules
+web/dist
+storage
+.git
+*.log
+test
+graphify-out

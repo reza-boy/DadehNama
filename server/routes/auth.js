@@ -1,0 +1,103 @@
+import { Router } from 'express';
+import { one, run, getSettings } from '../store.js';
+import { HttpError, badRequest } from '../lib/http.js';
+import { audit } from '../lib/audit.js';
+import { authenticate, issueSession, clearSession, verifyPassword, hashPassword, validatePassword, loadUserContext } from '../auth/session.js';
+import { PERMISSION_GROUPS } from '../auth/permissions.js';
+
+export const publicAuth = Router();
+export const auth = Router();
+
+// Simple sliding-window limiter for the login endpoint (per IP).
+const attempts = new Map();
+function rateLimit(ip) {
+  const now = Date.now();
+  const list = (attempts.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
+  list.push(now);
+  attempts.set(ip, list);
+  if (list.length > 30) throw new HttpError(429, 'تعداد تلاش‌های ورود بیش از حد است؛ چند دقیقه دیگر تلاش کنید');
+}
+
+export function serializeMe(ctx) {
+  return {
+    id: ctx.id, username: ctx.username, email: ctx.email, fullName: ctx.fullName, department: ctx.department,
+    mustChangePassword: ctx.mustChangePassword, locale: ctx.locale, theme: ctx.theme,
+    roles: ctx.roles, permissions: [...ctx.permissions],
+  };
+}
+
+publicAuth.post('/login', async (req, res) => {
+  rateLimit(req.ip);
+  const { login, password } = req.body || {};
+  if (!login || !password) throw badRequest('نام کاربری و رمز عبور را وارد کنید');
+  const s = getSettings();
+  const user = one('SELECT * FROM users WHERE username = ? OR email = ?', String(login).trim(), String(login).trim());
+  const fail = (reason) => {
+    audit(req, 'auth.login_failed', 'user', user?.id ?? null, { username: String(login).slice(0, 100), reason });
+    throw new HttpError(401, 'نام کاربری یا رمز عبور اشتباه است');
+  };
+  if (!user) { await verifyPassword(password, '$2a$11$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv'); fail('unknown_user'); }
+  if (user.status !== 'active') {
+    audit(req, 'auth.login_failed', 'user', user.id, { username: user.username, reason: 'disabled' });
+    throw new HttpError(403, 'حساب کاربری شما غیرفعال است');
+  }
+  if (user.locked_until && new Date(user.locked_until + 'Z') > new Date()) {
+    audit(req, 'auth.login_failed', 'user', user.id, { username: user.username, reason: 'locked' });
+    throw new HttpError(423, 'حساب شما به دلیل تلاش‌های ناموفق موقتاً قفل شده است');
+  }
+  if (!(await verifyPassword(password, user.password_hash))) {
+    const n = user.failed_attempts + 1;
+    if (n >= s.lockoutThreshold) {
+      run(`UPDATE users SET failed_attempts = 0, locked_until = datetime('now', '+${Number(s.lockoutMinutes)} minutes') WHERE id = ?`, user.id);
+      audit(req, 'auth.locked', 'user', user.id, { username: user.username });
+    } else {
+      run('UPDATE users SET failed_attempts = ? WHERE id = ?', n, user.id);
+    }
+    fail('bad_password');
+  }
+  run("UPDATE users SET failed_attempts = 0, locked_until = NULL, last_login_at = datetime('now') WHERE id = ?", user.id);
+  issueSession(res, user);
+  const ctx = loadUserContext(user.id);
+  req.user = ctx;
+  audit(req, 'auth.login', 'user', user.id);
+  res.json({ user: serializeMe(ctx) });
+});
+
+publicAuth.post('/logout', (req, res) => {
+  clearSession(res);
+  res.json({ ok: true });
+});
+
+publicAuth.get('/config', (_req, res) => {
+  const s = getSettings();
+  res.json({ orgName: s.orgName, defaultLocale: s.defaultLocale, passwordMinLength: s.passwordMinLength });
+});
+
+auth.use(authenticate);
+
+auth.get('/me', (req, res) => res.json({ user: serializeMe(req.user), permissionGroups: PERMISSION_GROUPS }));
+
+auth.post('/change-password', async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  const user = one('SELECT * FROM users WHERE id = ?', req.user.id);
+  if (!(await verifyPassword(String(currentPassword || ''), user.password_hash))) throw badRequest('رمز عبور فعلی اشتباه است');
+  validatePassword(newPassword);
+  if (await verifyPassword(newPassword, user.password_hash)) throw badRequest('رمز جدید باید با رمز فعلی متفاوت باشد');
+  run("UPDATE users SET password_hash = ?, must_change_password = 0, token_version = token_version + 1, password_changed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
+    await hashPassword(newPassword), user.id);
+  const fresh = one('SELECT * FROM users WHERE id = ?', user.id);
+  issueSession(res, fresh); // other sessions are invalidated by the token_version bump
+  audit(req, 'auth.password_changed', 'user', user.id);
+  res.json({ user: serializeMe(loadUserContext(user.id)) });
+});
+
+auth.patch('/profile', (req, res) => {
+  const { fullName, locale, theme } = req.body || {};
+  if (fullName !== undefined && !String(fullName).trim()) throw badRequest('نام نمی‌تواند خالی باشد');
+  run(`UPDATE users SET full_name = COALESCE(?, full_name), locale = COALESCE(?, locale), theme = COALESCE(?, theme), updated_at = datetime('now') WHERE id = ?`,
+    fullName ? String(fullName).trim().slice(0, 120) : null,
+    ['fa', 'en'].includes(locale) ? locale : null,
+    ['light', 'dark'].includes(theme) ? theme : null,
+    req.user.id);
+  res.json({ user: serializeMe(loadUserContext(req.user.id)) });
+});

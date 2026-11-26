@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>داشبورد فروش</title>
+  <link rel="stylesheet" href="/vendor/fonts/vazirmatn.css" />
+  <script src="/vendor/echarts.min.js"></script>
+  <script src="/vendor/prism-sdk.js"></script>
+
+  <!-- Prism manifest: the data contract between this dashboard and the platform -->
+  <script type="application/prism-manifest">
+  {
+    "name": "داشبورد فروش (نمونه)",
+    "description": "نمای کلی فروش، روند ماهانه، سهم مناطق و دسته‌های کالا",
+    "version": "1.0.0",
+    "author": "تیم داده",
+    "refreshInterval": 300,
+    "filters": [
+      { "key": "region", "type": "select", "label": "منطقه", "default": null,
+        "optionsFrom": { "dataset": "regions", "value": "value", "label": "label" } },
+      { "key": "year", "type": "select", "label": "سال", "default": null,
+        "options": [ { "value": "2025", "label": "۲۰۲۵ میلادی" }, { "value": "2026", "label": "۲۰۲۶ میلادی" } ] }
+    ],
+    "datasets": [
+      { "key": "kpis", "label": "شاخص‌های کلیدی", "columns": ["revenue", "orders", "customers", "avg_order"], "params": ["region", "year"],
+        "sample": [ { "revenue": 98500000000, "orders": 6120, "customers": 598, "avg_order": 16094771 } ] },
+      { "key": "monthly", "label": "روند ماهانه", "columns": ["month", "revenue", "orders"], "params": ["region", "year"],
+        "sample": [ { "month": "2025-04-15", "revenue": 4100000000, "orders": 260 }, { "month": "2025-05-15", "revenue": 4700000000, "orders": 290 }, { "month": "2025-06-15", "revenue": 5200000000, "orders": 318 } ] },
+      { "key": "by_region", "label": "فروش مناطق", "columns": ["region", "revenue", "orders"], "params": ["region", "year"],
+        "sample": [ { "region": "تهران", "revenue": 31000000000, "orders": 1900 }, { "region": "اصفهان", "revenue": 12000000000, "orders": 760 } ] },
+      { "key": "by_category", "label": "فروش دسته‌ها", "columns": ["category", "revenue"], "params": ["region", "year"],
+        "sample": [ { "category": "لوازم دیجیتال", "revenue": 52000000000 }, { "category": "لوازم خانگی", "revenue": 33000000000 } ] },
+      { "key": "by_channel", "label": "فروش کانال‌ها", "columns": ["channel", "revenue"], "params": ["region", "year"],
+        "sample": [ { "channel": "فروشگاه آنلاین", "revenue": 41000000000 }, { "channel": "فروشگاه حضوری", "revenue": 38000000000 } ] },
+      { "key": "top_products", "label": "کالاهای پرفروش", "columns": ["product", "category", "qty", "revenue"], "params": ["region", "year"],
+        "sample": [ { "product": "لپ‌تاپ", "category": "لوازم دیجیتال", "qty": 820, "revenue": 33000000000 } ] },
+      { "key": "regions", "label": "فهرست مناطق", "columns": ["value", "label"], "params": [],
+        "sample": [ { "value": "تهران", "label": "تهران" }, { "value": "اصفهان", "label": "اصفهان" } ] }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #f6f7f9; --card: #ffffff; --fg: #15171a; --muted: #6b7280; --border: #e5e7eb;
+      --brand: #d97706; --c1: #2563eb; --c2: #16a34a; --c3: #d97706; --c4: #9333ea; --c5: #0891b2; --c6: #e11d48;
+    }
+    [data-theme="dark"] {
+      --bg: #0e0f12; --card: #16181c; --fg: #f4f4f5; --muted: #9ca3af; --border: rgba(255,255,255,.08);
+      --brand: #f59e0b; --c1: #60a5fa; --c2: #4ade80; --c3: #fbbf24; --c4: #c084fc; --c5: #22d3ee; --c6: #fb7185;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: Vazirmatn, Tahoma, sans-serif; letter-spacing: 0; }
+    body { padding: 20px; line-height: 1.8; }
+    .grid { display: grid; gap: 16px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px 20px; min-width: 0; }
+    .card h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+    .card .hint { color: var(--muted); font-size: 12px; margin-inline-start: 8px; font-weight: 400; }
+    .kpi { grid-column: span 3; min-height: 112px; }
+    .kpi .label { color: var(--muted); font-size: 13px; }
+    .kpi .value { font-size: clamp(20px, 1.9vw, 26px); font-weight: 700; line-height: 1.4; margin-top: 4px; }
+    .kpi .unit { font-size: 13px; color: var(--muted); font-weight: 400; margin-inline-start: 4px; }
+    .span-8 { grid-column: span 8; } .span-4 { grid-column: span 4; } .span-6 { grid-column: span 6; } .span-12 { grid-column: span 12; }
+    .chart { height: 300px; direction: ltr; } /* ECharts measures text in LTR; Persian labels still render correctly */
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: start; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; font-size: 13px; }
+    td.num { font-variant-numeric: tabular-nums; }
+    .skeleton { background: linear-gradient(90deg, var(--border), transparent, var(--border)); background-size: 200% 100%; animation: sh 1.2s infinite; border-radius: 8px; height: 24px; }
+    @keyframes sh { to { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+    .error { color: #dc2626; font-size: 13px; }
+    @media (max-width: 900px) { .kpi { grid-column: span 6; } .span-8, .span-4, .span-6 { grid-column: span 12; } }
+  </style>
+</head>
+<body>
+  <div class="grid">
+    <div class="card kpi"><div class="label">درآمد کل</div><div class="value" id="k-revenue"><div class="skeleton"></div></div></div>
+    <div class="card kpi"><div class="label">تعداد سفارش</div><div class="value" id="k-orders"><div class="skeleton"></div></div></div>
+    <div class="card kpi"><div class="label">مشتریان فعال</div><div class="value" id="k-customers"><div class="skeleton"></div></div></div>
+    <div class="card kpi"><div class="label">میانگین هر سفارش</div><div class="value" id="k-avg"><div class="skeleton"></div></div></div>
+
+    <div class="card span-8"><h2>روند فروش ماهانه</h2><div class="chart" id="c-monthly"></div></div>
+    <div class="card span-4"><h2>سهم دسته‌های کالا</h2><div class="chart" id="c-category"></div></div>
+    <div class="card span-6"><h2>فروش مناطق <span class="hint">برای فیلتر روی ستون کلیک کنید</span></h2><div class="chart" id="c-region"></div></div>
+    <div class="card span-6"><h2>کانال‌های فروش</h2><div class="chart" id="c-channel"></div></div>
+    <div class="card span-12"><h2>ده کالای پرفروش</h2><div id="t-products"></div></div>
+  </div>
+
+  <script>
+    var F = Prism.format;
+    var css = function (v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); };
+    var charts = {};
+
+    function chart(id) {
+      if (!charts[id]) charts[id] = echarts.init(document.getElementById(id), null, { renderer: 'svg' });
+      return charts[id];
+    }
+    function palette() { return ['--c1', '--c2', '--c3', '--c4', '--c5', '--c6'].map(css); }
+    function base() {
+      return {
+        textStyle: { fontFamily: 'Vazirmatn', color: css('--fg') },
+        color: palette(),
+        tooltip: { trigger: 'axis', textStyle: { fontFamily: 'Vazirmatn' }, valueFormatter: function (v) { return F.toman(v); } },
+        grid: { left: 8, right: 8, top: 24, bottom: 8, containLabel: true },
+      };
+    }
+    function axis(type, data) {
+      return { type: type, data: data, axisLabel: { color: css('--muted'), fontFamily: 'Vazirmatn', formatter: type === 'value' ? function (v) { return F.compact(v); } : undefined },
+        axisLine: { lineStyle: { color: css('--border') } }, splitLine: { lineStyle: { color: css('--border') } } };
+    }
+    function fail(id, e) { document.getElementById(id).innerHTML = '<div class="error">خطا در دریافت داده: ' + e.message + '</div>'; }
+
+    function load() {
+      Prism.data('kpis').then(function (rows) {
+        var k = rows[0] || {};
+        document.getElementById('k-revenue').innerHTML = F.compact(k.revenue) + '<span class="unit"> تومان</span>';
+        document.getElementById('k-orders').textContent = F.number(k.orders);
+        document.getElementById('k-customers').textContent = F.number(k.customers);
+        document.getElementById('k-avg').innerHTML = F.compact(k.avg_order) + '<span class="unit"> تومان</span>';
+      }).catch(function (e) { fail('k-revenue', e); });
+
+      Prism.data('monthly').then(function (rows) {
+        var o = base();
+        o.xAxis = axis('category', rows.map(function (r) { return F.month(r.month); }));
+        o.xAxis.inverse = true; // RTL: time flows from right to left
+        o.yAxis = axis('value'); o.yAxis.position = 'right';
+        o.series = [{ type: 'line', smooth: true, symbol: 'none', name: 'درآمد', data: rows.map(function (r) { return r.revenue; }), areaStyle: { opacity: 0.12 }, lineStyle: { width: 2 } }];
+        chart('c-monthly').setOption(o, true);
+      }).catch(function (e) { fail('c-monthly', e); });
+
+      Prism.data('by_category').then(function (rows) {
+        var o = base();
+        o.tooltip = { trigger: 'item', textStyle: { fontFamily: 'Vazirmatn' }, valueFormatter: function (v) { return F.toman(v); } };
+        o.legend = { bottom: 0, align: 'right', itemGap: 16, textStyle: { color: css('--muted'), fontFamily: 'Vazirmatn' } };
+        o.series = [{ type: 'pie', radius: ['48%', '72%'], center: ['50%', '42%'], label: { show: false },
+          itemStyle: { borderColor: css('--card'), borderWidth: 2 },
+          data: rows.map(function (r) { return { name: r.category, value: r.revenue }; }) }];
+        chart('c-category').setOption(o, true);
+      }).catch(function (e) { fail('c-category', e); });
+
+      Prism.data('by_region').then(function (rows) {
+        var o = base();
+        o.xAxis = axis('value'); o.xAxis.inverse = true;
+        o.yAxis = axis('category', rows.map(function (r) { return r.region; }).reverse()); o.yAxis.position = 'right';
+        o.series = [{ type: 'bar', name: 'درآمد', barMaxWidth: 18, itemStyle: { borderRadius: [6, 0, 0, 6] }, data: rows.map(function (r) { return r.revenue; }).reverse() }];
+        var c = chart('c-region');
+        c.setOption(o, true);
+        c.off('click');
+        c.on('click', function (p) { Prism.setFilter('region', Prism.filters().region === p.name ? null : p.name); });
+      }).catch(function (e) { fail('c-region', e); });
+
+      Prism.data('by_channel').then(function (rows) {
+        var o = base();
+        o.xAxis = axis('category', rows.map(function (r) { return r.channel; })); o.xAxis.inverse = true;
+        o.yAxis = axis('value'); o.yAxis.position = 'right';
+        o.series = [{ type: 'bar', name: 'درآمد', barMaxWidth: 36, itemStyle: { borderRadius: [6, 6, 0, 0], color: css('--c2') }, data: rows.map(function (r) { return r.revenue; }) }];
+        chart('c-channel').setOption(o, true);
+      }).catch(function (e) { fail('c-channel', e); });
+
+      Prism.data('top_products').then(function (rows) {
+        var html = '<table><thead><tr><th>#</th><th>کالا</th><th>دسته</th><th>تعداد فروش</th><th>درآمد</th></tr></thead><tbody>' +
+          rows.map(function (r, i) {
+            return '<tr><td>' + F.number(i + 1) + '</td><td>' + r.product + '</td><td>' + r.category + '</td><td class="num">' + F.number(r.qty) + '</td><td class="num">' + F.toman(r.revenue) + '</td></tr>';
+          }).join('') + '</tbody></table>';
+        document.getElementById('t-products').innerHTML = html;
+      }).catch(function (e) { fail('t-products', e); });
+    }
+
+    // Wait for the Persian font so ECharts measures label widths correctly.
+    Prism.ready().then(function () { return document.fonts ? document.fonts.ready : null; }).then(load);
+    Prism.onFilterChange(load);
+    Prism.onRefresh(load);
+    Prism.onThemeChange(load);
+    window.addEventListener('resize', function () { Object.keys(charts).forEach(function (k) { charts[k].resize(); }); });
+  </script>
+</body>
+</html>

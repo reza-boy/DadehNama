@@ -1,0 +1,51 @@
+services:
+  prism:
+    build: .
+    image: prism-analytics:1.0
+    container_name: prism
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${PRISM_PORT:-8080}:8080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PRISM_DATA_DIR: /data
+      TZ: Asia/Tehran
+    volumes:
+      - prism-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ---- Optional sample databases for testing the connector engine ----
+  #   docker compose --profile samples up -d
+  # In Prism, connect to host "postgres" / "mysql" (same Docker network).
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["samples"]
+    environment:
+      POSTGRES_DB: sales
+      POSTGRES_USER: prism
+      POSTGRES_PASSWORD: prism_sample_pw
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+
+  mysql:
+    image: mysql:8.4
+    profiles: ["samples"]
+    environment:
+      MYSQL_DATABASE: sales
+      MYSQL_USER: prism
+      MYSQL_PASSWORD: prism_sample_pw
+      MYSQL_ROOT_PASSWORD: prism_root_sample_pw
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+volumes:
+  prism-data:
+  pg-data:
+  mysql-data:

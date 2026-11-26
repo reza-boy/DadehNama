@@ -1,0 +1,237 @@
+import { DatabaseSync } from 'node:sqlite';
+import { config } from './config.js';
+
+export const db = new DatabaseSync(config.metaDb);
+db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+
+const migrations = [
+  `CREATE TABLE users (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     full_name TEXT NOT NULL,
+     department TEXT,
+     attributes TEXT NOT NULL DEFAULT '{}',
+     password_hash TEXT NOT NULL,
+     status TEXT NOT NULL DEFAULT 'active',
+     must_change_password INTEGER NOT NULL DEFAULT 0,
+     failed_attempts INTEGER NOT NULL DEFAULT 0,
+     locked_until TEXT,
+     token_version INTEGER NOT NULL DEFAULT 0,
+     locale TEXT NOT NULL DEFAULT 'fa',
+     theme TEXT NOT NULL DEFAULT 'dark',
+     last_login_at TEXT,
+     password_changed_at TEXT,
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE roles (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     name TEXT NOT NULL UNIQUE,
+     description TEXT,
+     permissions TEXT NOT NULL DEFAULT '[]',
+     is_system INTEGER NOT NULL DEFAULT 0,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE user_roles (
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+     PRIMARY KEY (user_id, role_id)
+   );
+   CREATE TABLE connections (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     name TEXT NOT NULL,
+     type TEXT NOT NULL,
+     description TEXT,
+     config_enc TEXT NOT NULL,
+     read_only INTEGER NOT NULL DEFAULT 1,
+     is_system INTEGER NOT NULL DEFAULT 0,
+     last_test_status TEXT,
+     last_test_at TEXT,
+     created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE datasets (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     name TEXT NOT NULL,
+     description TEXT,
+     connection_id INTEGER NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+     query TEXT NOT NULL,
+     params TEXT NOT NULL DEFAULT '[]',
+     columns TEXT NOT NULL DEFAULT '[]',
+     rls_filter TEXT,
+     cache_ttl INTEGER NOT NULL DEFAULT 60,
+     source_pipeline_id INTEGER,
+     created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE resource_access (
+     resource_type TEXT NOT NULL,
+     resource_id INTEGER NOT NULL,
+     principal_type TEXT NOT NULL,
+     principal_id INTEGER NOT NULL,
+     level TEXT NOT NULL DEFAULT 'view',
+     PRIMARY KEY (resource_type, resource_id, principal_type, principal_id)
+   );
+   CREATE TABLE dashboards (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     title TEXT NOT NULL,
+     description TEXT,
+     category TEXT,
+     tags TEXT NOT NULL DEFAULT '[]',
+     owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     status TEXT NOT NULL DEFAULT 'draft',
+     visibility TEXT NOT NULL DEFAULT 'private',
+     current_version INTEGER,
+     refresh_interval INTEGER NOT NULL DEFAULT 0,
+     view_count INTEGER NOT NULL DEFAULT 0,
+     published_at TEXT,
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE dashboard_versions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+     version INTEGER NOT NULL,
+     manifest TEXT NOT NULL,
+     entry TEXT NOT NULL DEFAULT 'index.html',
+     files TEXT NOT NULL DEFAULT '[]',
+     size INTEGER NOT NULL DEFAULT 0,
+     warnings TEXT NOT NULL DEFAULT '[]',
+     has_thumbnail INTEGER NOT NULL DEFAULT 0,
+     notes TEXT,
+     uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     UNIQUE (dashboard_id, version)
+   );
+   CREATE TABLE dashboard_bindings (
+     dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+     dataset_key TEXT NOT NULL,
+     dataset_id INTEGER NOT NULL REFERENCES datasets(id) ON DELETE CASCADE,
+     PRIMARY KEY (dashboard_id, dataset_key)
+   );
+   CREATE TABLE favorites (
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+     PRIMARY KEY (user_id, dashboard_id)
+   );
+   CREATE TABLE files (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     name TEXT NOT NULL,
+     stored_name TEXT NOT NULL,
+     kind TEXT NOT NULL,
+     size INTEGER NOT NULL,
+     uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE pipelines (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     name TEXT NOT NULL,
+     description TEXT,
+     definition TEXT NOT NULL,
+     schedule TEXT,
+     enabled INTEGER NOT NULL DEFAULT 1,
+     depends_on TEXT NOT NULL DEFAULT '[]',
+     retries INTEGER NOT NULL DEFAULT 0,
+     state TEXT NOT NULL DEFAULT '{}',
+     last_status TEXT,
+     last_run_at TEXT,
+     created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE pipeline_runs (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     pipeline_id INTEGER NOT NULL REFERENCES pipelines(id) ON DELETE CASCADE,
+     status TEXT NOT NULL,
+     trigger TEXT NOT NULL,
+     attempt INTEGER NOT NULL DEFAULT 1,
+     rows_extracted INTEGER,
+     rows_loaded INTEGER,
+     step_stats TEXT NOT NULL DEFAULT '[]',
+     log TEXT NOT NULL DEFAULT '',
+     error TEXT,
+     triggered_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     started_at TEXT NOT NULL DEFAULT (datetime('now')),
+     finished_at TEXT
+   );
+   CREATE INDEX idx_runs_pipeline ON pipeline_runs(pipeline_id, id DESC);
+   CREATE TABLE notifications (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+     level TEXT NOT NULL DEFAULT 'info',
+     title TEXT NOT NULL,
+     body TEXT,
+     link TEXT,
+     read_at TEXT,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE audit_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER,
+     username TEXT,
+     action TEXT NOT NULL,
+     target_type TEXT,
+     target_id TEXT,
+     details TEXT,
+     ip TEXT,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE INDEX idx_audit_created ON audit_log(id DESC);
+   CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+];
+
+export function migrate() {
+  db.exec('CREATE TABLE IF NOT EXISTS _migrations (version INTEGER PRIMARY KEY)');
+  const current = db.prepare('SELECT COALESCE(MAX(version), 0) AS v FROM _migrations').get().v;
+  for (let i = current; i < migrations.length; i++) {
+    db.exec('BEGIN');
+    try {
+      db.exec(migrations[i]);
+      db.prepare('INSERT INTO _migrations (version) VALUES (?)').run(i + 1);
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+}
+
+export function tx(fn) {
+  db.exec('BEGIN');
+  try {
+    const r = fn();
+    db.exec('COMMIT');
+    return r;
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+export const one = (sql, ...p) => db.prepare(sql).get(...p);
+export const all = (sql, ...p) => db.prepare(sql).all(...p);
+export const run = (sql, ...p) => db.prepare(sql).run(...p);
+
+const DEFAULT_SETTINGS = {
+  orgName: 'سامانه داشبورد سازمانی',
+  sessionHours: 12,
+  passwordMinLength: 8,
+  lockoutThreshold: 5,
+  lockoutMinutes: 15,
+  defaultLocale: 'fa',
+};
+
+export function getSettings() {
+  const rows = all('SELECT key, value FROM settings');
+  const s = { ...DEFAULT_SETTINGS };
+  for (const r of rows) s[r.key] = JSON.parse(r.value);
+  return s;
+}
+
+export function setSettings(patch) {
+  const stmt = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+  for (const [k, v] of Object.entries(patch)) if (k in DEFAULT_SETTINGS) stmt.run(k, JSON.stringify(v));
+}

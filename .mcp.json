@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "vibefarsi": { "type": "http", "url": "https://vibefarsi.ir/mcp" },
+    "graphify": { "type": "stdio", "command": "graphify-mcp", "args": [] }
+  }
+}

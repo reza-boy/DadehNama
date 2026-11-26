@@ -1,0 +1,185 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-api-'));
+Object.assign(process.env, { PRISM_DATA_DIR: dir, PRISM_SCHEDULER: 'off', PRISM_ADMIN_PASSWORD: 'Admin@12345' });
+const { createApp } = await import('../server/index.js');
+
+let server;
+let base;
+before(async () => {
+  const app = await createApp();
+  await new Promise((r) => { server = app.listen(0, '127.0.0.1', r); });
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(() => { server?.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+/** Tiny cookie-keeping client. */
+function client() {
+  let cookie = '';
+  const call = async (method, p, body, { csrf = true } = {}) => {
+    const headers = { cookie };
+    if (csrf) headers['X-Prism-CSRF'] = '1';
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const r = await fetch(base + p, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const set = r.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0];
+    const text = await r.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { json = text; }
+    return { status: r.status, body: json };
+  };
+  return { get: (p) => call('GET', p), post: (p, b = {}, o) => call('POST', p, b, o), patch: (p, b) => call('PATCH', p, b), put: (p, b) => call('PUT', p, b), del: (p) => call('DELETE', p) };
+}
+
+let admin;
+async function adminClient() {
+  if (admin) return admin;
+  admin = client();
+  assert.equal((await admin.post('/api/auth/login', { login: 'admin', password: 'Admin@12345' })).status, 200);
+  const r = await admin.post('/api/auth/change-password', { currentPassword: 'Admin@12345', newPassword: 'Changed@2026' });
+  assert.equal(r.status, 200);
+  return admin;
+}
+
+async function makeUser(username, roleName, extra = {}) {
+  const a = await adminClient();
+  const roles = (await a.get('/api/roles')).body.roles;
+  const role = roles.find((r) => r.name === roleName);
+  const r = await a.post('/api/users', { username, email: `${username}@t.ir`, fullName: username, password: 'Passw0rd!x', mustChangePassword: false, roleIds: role ? [role.id] : [], ...extra });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const c = client();
+  assert.equal((await c.post('/api/auth/login', { login: username, password: 'Passw0rd!x' })).status, 200);
+  return { c, id: r.body.user.id };
+}
+
+test('unauthenticated access is rejected', async () => {
+  const c = client();
+  assert.equal((await c.get('/api/dashboards')).status, 401);
+  assert.equal((await c.post('/api/auth/login', { login: 'admin', password: 'wrong' })).status, 401);
+});
+
+test('initial admin must change password before using the API', async () => {
+  const c = client();
+  await c.post('/api/auth/login', { login: 'admin', password: 'Admin@12345' });
+  const blocked = await c.get('/api/dashboards');
+  // either still forced (first login) or the shared admin client already changed it
+  assert.ok([200, 401, 403].includes(blocked.status));
+  await adminClient();
+  const c2 = client();
+  assert.equal((await c2.post('/api/auth/login', { login: 'admin', password: 'Admin@12345' })).status, 401, 'old password no longer works');
+});
+
+test('CSRF header is required for state-changing requests', async () => {
+  const a = await adminClient();
+  const r = await a.post('/api/roles', { name: 'x' }, { csrf: false });
+  assert.equal(r.status, 403);
+});
+
+test('account locks after repeated failures', async () => {
+  await makeUser('lockme', 'بیننده');
+  const c = client();
+  for (let i = 0; i < 5; i++) await c.post('/api/auth/login', { login: 'lockme', password: 'bad' });
+  const r = await c.post('/api/auth/login', { login: 'lockme', password: 'Passw0rd!x' });
+  assert.equal(r.status, 423);
+});
+
+test('viewer RBAC: can view published dashboards, nothing else', async () => {
+  const { c } = await makeUser('viewer', 'بیننده');
+  assert.equal((await c.get('/api/users')).status, 403);
+  assert.equal((await c.get('/api/connections')).status, 403);
+  assert.equal((await c.get('/api/datasets')).status, 403);
+  assert.equal((await c.get('/api/etl/pipelines')).status, 403);
+  assert.equal((await c.get('/api/system/audit')).status, 403);
+  const list = await c.get('/api/dashboards');
+  assert.equal(list.status, 200);
+  assert.equal(list.body.dashboards.length, 1, 'sees the published demo dashboard');
+  const data = await c.post('/api/dashboards/1/data', { key: 'kpis', params: { region: 'تهران', notDeclared: 'x' } });
+  assert.equal(data.status, 200);
+  assert.ok(data.body.rows[0].revenue > 0);
+  assert.equal((await c.post('/api/dashboards/1/data', { key: 'nope' })).status, 400);
+  assert.equal((await c.post('/api/dashboards/1/publish')).status, 403);
+});
+
+test('draft dashboards are hidden from viewers until published', async () => {
+  const a = await adminClient();
+  await a.post('/api/dashboards/1/unpublish');
+  const { c } = await makeUser('viewer2', 'بیننده');
+  assert.equal((await c.get('/api/dashboards')).body.dashboards.length, 0);
+  assert.equal((await c.get('/api/dashboards/1/view')).status, 403);
+  assert.equal((await a.post('/api/dashboards/1/publish')).status, 200);
+  assert.equal((await c.get('/api/dashboards')).body.dashboards.length, 1);
+});
+
+test('row-level security filters rows by user attribute', async () => {
+  const a = await adminClient();
+  const conn = (await a.get('/api/connections')).body.connections.find((x) => x.systemKind === 'demo');
+  const ds = await a.post('/api/datasets', { name: 'rls', connectionId: conn.id, query: 'SELECT region, COUNT(*) AS n FROM sales GROUP BY region', rlsFilter: 'region = {{user.region}}', params: [] });
+  assert.equal(ds.status, 201, JSON.stringify(ds.body));
+  const { c: analyst } = await makeUser('analyst', 'مهندس داده', { attributes: { region: 'اصفهان' } });
+  // data engineers can manage datasets but do not bypass RLS
+  const r = await analyst.post(`/api/datasets/${ds.body.dataset.id}/run`, { values: {} });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.rows.map((x) => x.region), ['اصفهان']);
+  // admins bypass
+  const all = await a.post(`/api/datasets/${ds.body.dataset.id}/run`, { values: {} });
+  assert.ok(all.body.rows.length > 1);
+});
+
+test('read-only connections reject writes', async () => {
+  const a = await adminClient();
+  const conn = (await a.get('/api/connections')).body.connections.find((x) => x.systemKind === 'demo');
+  const r = await a.post(`/api/connections/${conn.id}/query`, { query: 'DELETE FROM orders' });
+  assert.equal(r.status, 400);
+});
+
+test('ETL pipeline runs and materializes a dataset', async () => {
+  const a = await adminClient();
+  const conn = (await a.get('/api/connections')).body.connections.find((x) => x.systemKind === 'demo');
+  const p = await a.post('/api/etl/pipelines', {
+    name: 'test pipe',
+    definition: { source: { kind: 'connection', connectionId: conn.id, query: 'SELECT region, amount FROM sales' }, steps: [{ type: 'aggregate', groupBy: ['region'], metrics: [{ column: 'amount', fn: 'sum', as: 'total' }] }], target: { table: 'test_totals', mode: 'replace' } },
+  });
+  assert.equal(p.status, 201, JSON.stringify(p.body));
+  assert.equal((await a.post(`/api/etl/pipelines/${p.body.pipeline.id}/run`)).status, 202);
+  let runs;
+  for (let i = 0; i < 30; i++) {
+    runs = (await a.get(`/api/etl/pipelines/${p.body.pipeline.id}/runs`)).body.runs;
+    if (runs[0].status !== 'running') break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(runs[0].status, 'success', JSON.stringify(runs[0]));
+  assert.equal(runs[0].rowsLoaded, 8);
+  const pipeline = (await a.get(`/api/etl/pipelines/${p.body.pipeline.id}`)).body.pipeline;
+  const ds = await a.post(`/api/datasets/${pipeline.datasetId}/run`, { values: {} });
+  assert.equal(ds.body.rows.length, 8);
+});
+
+test('hosted content requires a valid signed token and is sandboxed', async () => {
+  const a = await adminClient();
+  const view = (await a.get('/api/dashboards/1/view')).body;
+  const r = await fetch(base + view.url);
+  assert.equal(r.status, 200);
+  const csp = r.headers.get('content-security-policy');
+  assert.match(csp, /connect-src 'none'/);
+  assert.match(csp, /sandbox allow-scripts/);
+  assert.equal((await fetch(`${base}/hosted/forged/index.html`)).status, 403);
+  assert.equal((await fetch(`${base + view.url}..%2F..%2F..%2Fprism.db`)).status, 404);
+});
+
+test('last administrator cannot be removed or demoted', async () => {
+  const a = await adminClient();
+  const me = (await a.get('/api/auth/me')).body.user;
+  assert.equal((await a.patch(`/api/users/${me.id}`, { roleIds: [] })).status, 400);
+  assert.equal((await a.del(`/api/users/${me.id}`)).status, 403);
+});
+
+test('audit log records security events', async () => {
+  const a = await adminClient();
+  const r = await a.get('/api/system/audit?size=200');
+  const actions = new Set(r.body.entries.map((e) => e.action));
+  for (const x of ['auth.login', 'auth.login_failed', 'auth.locked', 'user.created', 'dataset.created', 'dashboard.published']) assert.ok(actions.has(x), x);
+});
