@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { get, post, patch, setUnauthorizedHandler } from './api';
 import { applyBranding, DEFAULT_BRANDING, type Branding } from './branding';
+import { setDisplayTimezone } from './format';
 
 export type Me = {
   id: number;
@@ -66,8 +67,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     setUnauthorizedHandler(() => setMe(null));
-    get<Branding>('/auth/config').then((c) => {
+    get<Branding & { timezone?: string }>('/auth/config').then((c) => {
       setBrandingState({ ...DEFAULT_BRANDING, ...c });
+      setDisplayTimezone(c.timezone);
       if (!storedTheme.current && c.defaultTheme) setThemeState(c.defaultTheme);
     }).catch(() => {});
     refresh();

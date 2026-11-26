@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Save, Upload, Trash2, Check, Moon, Sun, Bot, KeyRound } from 'lucide-react';
+import { Save, Upload, Trash2, Check, Moon, Sun, Bot, KeyRound, Clock } from 'lucide-react';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { get, patch, upload, del } from '@/lib/api';
@@ -13,6 +13,12 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/components/ui/toast';
 import { PageHeader, SectionCard, useAsync, ErrorBox, LoadingBlock } from '@/components/app/common';
 import { BrandMark } from '@/components/app/brand';
+import { setDisplayTimezone } from '@/lib/format';
+
+const COMMON_ZONES = ['Asia/Tehran', 'UTC', 'Asia/Dubai', 'Asia/Kabul', 'Asia/Baku', 'Europe/Istanbul', 'Europe/London', 'Europe/Berlin', 'America/New_York'];
+const TIMEZONES: string[] = (() => {
+  try { const all = (Intl as any).supportedValuesOf?.('timeZone') as string[] | undefined; return [...COMMON_ZONES, ...(all || []).filter((z) => !COMMON_ZONES.includes(z))]; } catch { return COMMON_ZONES; }
+})();
 
 const logoUrlOf = (s: any) => (s?.logo?.v ? `/api/auth/logo?v=${s.logo.v}` : null);
 const brandingOf = (s: any): Partial<Branding> => ({
@@ -72,11 +78,12 @@ export default function SettingsPage() {
   const save = async () => {
     setSaveError(null); setBusy(true);
     try {
-      const { logo, aiApiKeySet, aiStatus, ...body } = f;
+      const { logo, aiApiKeySet, aiStatus, serverTimezone, effectiveTimezone, ...body } = f;
       const r = await patch('/system/settings', { ...body, ...(apiKey ? { aiApiKey: apiKey } : {}) });
       setApiKey('');
       setF(r.settings);
       setBranding(brandingOf(r.settings));
+      setDisplayTimezone(r.settings.effectiveTimezone);
       toast({ title: 'تنظیمات ذخیره شد', variant: 'success' });
     } catch (e) { setSaveError(e); } finally { setBusy(false); }
   };
@@ -209,6 +216,20 @@ export default function SettingsPage() {
               <Field label="دستورالعمل سازمانی برای هوش مصنوعی (اختیاری)" htmlFor="ai-ins" hint="به همه درخواست‌ها اضافه می‌شود؛ مثلاً «اعداد ریالی را به میلیارد ریال نمایش بده».">
                 <Textarea id="ai-ins" rows={3} maxLength={2000} value={f.aiInstructions} onChange={set('aiInstructions')} />
               </Field>
+            </div>
+          </SectionCard>
+
+          <SectionCard title={<span className="flex items-center gap-2"><Clock className="size-4" />زمان و منطقه زمانی</span>}
+            description="زمان‌بندی پایپ‌لاین‌ها، «امروز» در دوره‌های شمسی، روزهای آمار استفاده و نمایش ساعت‌ها در پنل از این منطقه زمانی پیروی می‌کنند.">
+            <div className="space-y-3">
+              <Field label="منطقه زمانی سامانه">
+                <Select aria-label="منطقه زمانی" value={f.timezone || ''} onChange={(e) => setF({ ...f, timezone: e.target.value })}
+                  options={[{ value: '', label: `ساعت سرور (${f.serverTimezone})` }, ...TIMEZONES.filter((z) => z !== f.serverTimezone).map((z) => ({ value: z, label: z }))]} />
+              </Field>
+              <p className="text-xs leading-6 text-muted-foreground">
+                ساعت فعلی در این منطقه: <span dir="ltr" className="font-medium text-foreground">{new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'medium', timeStyle: 'short', timeZone: f.timezone || f.serverTimezone }).format(new Date())}</span>
+                {' '}· با تغییر آن، زمان‌بندی همه پایپ‌لاین‌ها بلافاصله بازتنظیم می‌شود.
+              </p>
             </div>
           </SectionCard>
 

@@ -14,8 +14,23 @@ export function parseServerDate(s?: string | null): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-const dateFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Tehran' });
-const dateTimeFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' });
+/** Platform timezone (server's own or the one set by the admin); set from /auth/config. */
+let zone: string | undefined;
+let dateFmt: Intl.DateTimeFormat;
+let dateTimeFmt: Intl.DateTimeFormat;
+export function setDisplayTimezone(tz?: string) {
+  zone = tz || undefined;
+  dateFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'long', day: 'numeric', timeZone: zone });
+  dateTimeFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: zone });
+}
+setDisplayTimezone();
+export const displayTimezone = () => zone;
+
+/** 'YYYY-MM-DD' of today in the platform timezone. */
+export function todayIsoInZone(now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
 
 export function faDate(s?: string | null) {
   const d = parseServerDate(s);

@@ -7,6 +7,7 @@ import { loadConnection, writeToConnection } from '../connectors/index.js';
 import { inferColumns } from '../connectors/sqlwriter.js';
 import { invalidateDatasetCache } from '../datasets/service.js';
 import { extract, ETL_MAX_ROWS } from './extract.js';
+import { currentTimezone, onTimezoneChange } from '../lib/timezone.js';
 import { isJalaliSchedule, parseJalaliSchedule, matchesJalaliRule, nextJalaliRun, tehranTodayJalali } from './jalali.js';
 import { applySteps } from './steps.js';
 
@@ -245,14 +246,14 @@ export function schedulePipeline(p) {
     const task = cron.schedule(`${jalali.minute} ${jalali.hour} * * *`, () => {
       if (!matchesJalaliRule(jalali, tehranTodayJalali())) return;
       try { startRun(p.id, { trigger: 'schedule' }); } catch { /* already running */ }
-    }, { timezone: 'Asia/Tehran' });
+    }, { timezone: currentTimezone() });
     tasks.set(p.id, { stop: () => task.stop(), getNextRun: () => nextJalaliRun(p.schedule) });
     return;
   }
   if (!cron.validate(p.schedule)) return;
   const task = cron.schedule(p.schedule, () => {
     try { startRun(p.id, { trigger: 'schedule' }); } catch { /* already running */ }
-  }, { timezone: process.env.TZ || 'Asia/Tehran' });
+  }, { timezone: currentTimezone() });
   tasks.set(p.id, task);
 }
 
@@ -260,6 +261,9 @@ export function unschedulePipeline(id) {
   tasks.get(id)?.stop();
   tasks.delete(id);
 }
+
+// A new platform timezone moves every schedule: re-register them all.
+onTimezoneChange(() => { for (const p of all('SELECT * FROM pipelines WHERE enabled = 1 AND schedule IS NOT NULL')) schedulePipeline(p); });
 
 export function startScheduler() {
   // Runs interrupted by a restart are marked failed.

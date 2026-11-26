@@ -8,6 +8,7 @@ import multer from 'multer';
 import { ACCENTS, LOGO_MAX_BYTES, sniffLogo, saveLogo, removeLogo } from '../lib/branding.js';
 import { AI_PROVIDERS, aiStatus } from '../ai/index.js';
 import { encrypt } from '../lib/crypto.js';
+import { isValidTimezone, setTimezone, serverTimezone, currentTimezone } from '../lib/timezone.js';
 import { groupIndex, pathNames } from '../lib/groups.js';
 
 export const system = Router();
@@ -32,7 +33,7 @@ system.get('/audit', requirePerm('audit.view'), (req, res) => {
 /** Settings for the admin UI; secrets are reduced to «is set». */
 export function settingsView() {
   const { aiApiKey, ...s } = getSettings();
-  return { ...s, aiApiKeySet: !!aiApiKey, aiStatus: aiStatus() };
+  return { ...s, aiApiKeySet: !!aiApiKey, aiStatus: aiStatus(), serverTimezone: serverTimezone(), effectiveTimezone: currentTimezone() };
 }
 
 system.get('/settings', requirePerm('settings.manage'), (_req, res) => res.json({ settings: settingsView() }));
@@ -64,6 +65,11 @@ system.patch('/settings', requirePerm('settings.manage'), (req, res) => {
   if (b.accent !== undefined) { if (!ACCENTS.includes(b.accent)) throw badRequest('رنگ انتخاب‌شده معتبر نیست'); patch.accent = b.accent; }
   if (b.accentButtons !== undefined) patch.accentButtons = !!b.accentButtons;
   if (b.defaultTheme !== undefined) patch.defaultTheme = b.defaultTheme === 'light' ? 'light' : 'dark';
+  if (b.timezone !== undefined) {
+    const tz = String(b.timezone || '').trim();
+    if (tz && !isValidTimezone(tz)) throw badRequest('منطقه زمانی معتبر نیست (نمونه: Asia/Tehran)');
+    patch.timezone = tz;
+  }
   if (b.aiProvider !== undefined) { if (!AI_PROVIDERS.includes(b.aiProvider)) throw badRequest('سرویس هوش مصنوعی نامعتبر است'); patch.aiProvider = b.aiProvider; }
   if (b.aiBaseUrl !== undefined) {
     const u = String(b.aiBaseUrl || '').trim();
@@ -78,6 +84,7 @@ system.patch('/settings', requirePerm('settings.manage'), (req, res) => {
   if (b.aiApiKey !== undefined) patch.aiApiKey = b.aiApiKey ? encrypt({ apiKey: String(b.aiApiKey).trim() }) : null;
   if (b.defaultLocale !== undefined) patch.defaultLocale = b.defaultLocale === 'en' ? 'en' : 'fa';
   setSettings(patch);
+  if (patch.timezone !== undefined) setTimezone(patch.timezone);
   audit(req, 'settings.updated', 'settings', null, { ...patch, aiApiKey: patch.aiApiKey === undefined ? undefined : patch.aiApiKey ? '(تنظیم شد)' : '(حذف شد)' });
   res.json({ settings: settingsView() });
 });

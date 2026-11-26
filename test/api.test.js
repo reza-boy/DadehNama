@@ -468,3 +468,39 @@ test('roles: preset intermediate roles exist; no privilege escalation through us
   assert.equal((await rm.post('/api/roles', { name: 'نقش مجاز', permissions: ['dashboards.view', 'users.view'] })).status, 201);
   await a.del(`/api/roles/${r.body.role.id}`);
 });
+
+test('usage analytics: views, viewers, active users, top dashboards, sections and time of day', async () => {
+  const a = await adminClient();
+  const { c } = await makeUser('usage_viewer', 'بیننده');
+  await c.get('/api/dashboards/1/view');
+  await c.get('/api/dashboards/1/view');
+  await a.get('/api/dashboards/1/view');
+  const r = await a.get('/api/monitoring/usage?days=7');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(r.body.kpis.views.cur >= 3);
+  assert.ok(r.body.kpis.viewers.cur >= 2);
+  assert.ok(r.body.kpis.activeUsers.cur >= 2);
+  assert.equal(r.body.topDashboards[0].id, 1);
+  assert.equal(r.body.hours.length, 24);
+  assert.equal(r.body.weekdays.length, 7);
+  assert.ok(r.body.daily.at(-1).views >= 3);
+  assert.equal((await c.get('/api/monitoring/usage')).status, 403);
+});
+
+test('timezone: server default, admin can change it, schedules follow it', async () => {
+  const a = await adminClient();
+  const s = (await a.get('/api/system/settings')).body.settings;
+  assert.equal(s.serverTimezone, 'Asia/Tehran');
+  assert.equal(s.effectiveTimezone, 'Asia/Tehran');
+  assert.equal((await a.patch('/api/system/settings', { timezone: 'Mars/Olympus' })).status, 400);
+  const pl = (await a.get('/api/etl/pipelines')).body.pipelines[0];
+  await a.patch(`/api/etl/pipelines/${pl.id}`, { schedule: 'jalali:month_start@02:00', enabled: true });
+  const tehran = (await a.get(`/api/etl/pipelines/${pl.id}`)).body.pipeline.nextRunAt;
+  assert.match(tehran, /T22:30:00\.000Z$/); // 02:00 Tehran = 22:30 UTC the day before
+  await a.patch('/api/system/settings', { timezone: 'UTC' });
+  assert.equal((await client().get('/api/auth/config')).body.timezone, 'UTC');
+  const utc = (await a.get(`/api/etl/pipelines/${pl.id}`)).body.pipeline.nextRunAt;
+  assert.match(utc, /T02:00:00\.000Z$/);
+  await a.patch('/api/system/settings', { timezone: '' }); // back to the server's own
+  assert.equal((await a.get('/api/system/settings')).body.settings.effectiveTimezone, 'Asia/Tehran');
+});

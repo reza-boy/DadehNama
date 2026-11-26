@@ -8,6 +8,8 @@ import { getConnectionStats, getConnector, loadConnection } from '../connectors/
 import { getDatasetStats } from '../datasets/service.js';
 import { nextRunAt } from '../etl/runner.js';
 import { dashboardAccess } from './dashboards.js';
+import { groupIndex, ancestry, pathNames } from '../lib/groups.js';
+import { sqlOffset } from '../lib/timezone.js';
 
 export const monitoring = Router();
 const MON = requirePerm('monitoring.view');
@@ -292,4 +294,95 @@ clientErrors.post('/', (req, res) => {
     details: { version: b.version ?? d.current_version, source: b.source ? String(b.source).slice(0, 300) : null, line: b.line ?? null, column: b.column ?? null, type: b.type || 'error', userAgent: req.get('user-agent')?.slice(0, 200) },
   });
   res.status(202).json({ accepted: true });
+});
+
+// ---------------------------------------------------------------- usage analytics (dashboards & people)
+/**
+ * How the platform is used: visits, unique viewers, active users, trends, top and unused
+ * dashboards, sections, time-of-day. Days are Tehran days. Compared with the previous period.
+ */
+monitoring.get('/usage', MON, (req, res) => {
+  const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+  const TEH = `'${sqlOffset()}'`; // platform timezone
+  const from = `datetime('now', '-${days} days')`;
+  const prevFrom = `datetime('now', '-${days * 2} days')`;
+  const V = "action = 'dashboard.viewed'";
+  const L = "action = 'auth.login'";
+  const count = (sql, ...a) => one(sql, ...a).n;
+  const period = (where) => ({
+    cur: count(`SELECT COUNT(*) n FROM audit_log WHERE ${where} AND created_at >= ${from}`),
+    prev: count(`SELECT COUNT(*) n FROM audit_log WHERE ${where} AND created_at >= ${prevFrom} AND created_at < ${from}`),
+  });
+  const distinct = (where) => ({
+    cur: count(`SELECT COUNT(DISTINCT user_id) n FROM audit_log WHERE ${where} AND user_id IS NOT NULL AND created_at >= ${from}`),
+    prev: count(`SELECT COUNT(DISTINCT user_id) n FROM audit_log WHERE ${where} AND user_id IS NOT NULL AND created_at >= ${prevFrom} AND created_at < ${from}`),
+  });
+  const views = period(V);
+  const viewers = distinct(V);
+  const active = distinct(`(${L} OR ${V})`);
+  const logins = period(L);
+  const totalUsers = count("SELECT COUNT(*) n FROM users WHERE status = 'active'");
+  const published = all("SELECT id, title, group_id, published_at FROM dashboards WHERE status = 'published'");
+
+  const daily = all(`SELECT date(created_at, ${TEH}) day,
+      SUM(CASE WHEN ${V} THEN 1 ELSE 0 END) views,
+      COUNT(DISTINCT CASE WHEN ${V} THEN user_id END) viewers,
+      COUNT(DISTINCT CASE WHEN ${L} OR ${V} THEN user_id END) active
+    FROM audit_log WHERE (${V} OR ${L}) AND created_at >= ${from} GROUP BY day ORDER BY day`);
+
+  const perDash = new Map(all(`SELECT CAST(target_id AS INTEGER) id, COUNT(*) views, COUNT(DISTINCT user_id) viewers, MAX(created_at) last
+    FROM audit_log WHERE ${V} AND created_at >= ${from} GROUP BY target_id`).map((r) => [r.id, r]));
+  const prevDash = new Map(all(`SELECT CAST(target_id AS INTEGER) id, COUNT(*) views FROM audit_log WHERE ${V} AND created_at >= ${prevFrom} AND created_at < ${from} GROUP BY target_id`).map((r) => [r.id, r.views]));
+  const qFrom = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${days} days')`;
+  const perf = new Map(all(`SELECT dashboard_id id, COUNT(*) queries, AVG(duration_ms) avg_ms, SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) errors
+    FROM query_log WHERE dashboard_id IS NOT NULL AND ts >= ${qFrom} GROUP BY dashboard_id`).map((r) => [r.id, r]));
+  const jsErrors = new Map(all(`SELECT dashboard_id id, COUNT(*) n FROM error_log WHERE kind = 'dashboard' AND dashboard_id IS NOT NULL AND ts >= ${qFrom} GROUP BY dashboard_id`).map((r) => [r.id, r.n]));
+  const index = groupIndex();
+  const rootOf = (gid) => (gid ? ancestry(gid, index)[0] : null);
+  const all_ = all('SELECT id, title, group_id, status FROM dashboards');
+  const dashRows = all_.map((d) => {
+    const u = perDash.get(d.id) || {};
+    const p = perf.get(d.id) || {};
+    return {
+      id: d.id, title: d.title, status: d.status, group: d.group_id ? pathNames(d.group_id, index).join(' › ') : null,
+      views: u.views || 0, prevViews: prevDash.get(d.id) || 0, viewers: u.viewers || 0, lastView: u.last || null,
+      avgMs: p.avg_ms ? Math.round(p.avg_ms) : null, queries: p.queries || 0, errors: (p.errors || 0) + (jsErrors.get(d.id) || 0),
+    };
+  });
+  const byGroup = new Map();
+  for (const d of all_) {
+    const root = rootOf(d.group_id);
+    const key = root ? index.get(root).name : 'بدون گروه';
+    const u = perDash.get(d.id);
+    const g = byGroup.get(key) || { name: key, views: 0, dashboards: 0 };
+    g.views += u?.views || 0; g.dashboards += 1;
+    byGroup.set(key, g);
+  }
+  const hours = Array.from({ length: 24 }, () => 0);
+  for (const r of all(`SELECT CAST(strftime('%H', created_at, ${TEH}) AS INTEGER) h, COUNT(*) n FROM audit_log WHERE ${V} AND created_at >= ${from} GROUP BY h`)) hours[r.h] = r.n;
+  // Saturday-first weekday (SQLite %w: 0 = Sunday)
+  const weekdays = Array.from({ length: 7 }, () => 0);
+  for (const r of all(`SELECT CAST(strftime('%w', created_at, ${TEH}) AS INTEGER) w, COUNT(*) n FROM audit_log WHERE ${V} AND created_at >= ${from} GROUP BY w`)) weekdays[(r.w + 1) % 7] = r.n;
+  const topUsers = all(`SELECT a.user_id id, u.full_name name, COUNT(*) views, COUNT(DISTINCT a.target_id) dashboards, MAX(a.created_at) last
+    FROM audit_log a JOIN users u ON u.id = a.user_id WHERE a.${V} AND a.created_at >= ${from} GROUP BY a.user_id ORDER BY views DESC LIMIT 8`)
+    .map((r) => ({ ...r, group: (() => { const g = one('SELECT group_id FROM users WHERE id = ?', r.id)?.group_id; return g ? pathNames(g, index).join(' › ') : null; })() }));
+  const usersByGroup = all('SELECT group_id, COUNT(*) n FROM users WHERE status = \'active\' GROUP BY group_id').map((r) => ({ name: r.group_id ? index.get(r.group_id)?.name : 'بدون گروه', users: r.n }));
+  const neverLoggedIn = count("SELECT COUNT(*) n FROM users WHERE status = 'active' AND last_login_at IS NULL");
+  const viewed = published.filter((d) => perDash.get(d.id)).length;
+
+  res.json({
+    days,
+    kpis: {
+      views, viewers, activeUsers: active, logins, totalUsers, neverLoggedIn,
+      published: published.length, viewedDashboards: viewed,
+      avgViewsPerViewer: viewers.cur ? +(views.cur / viewers.cur).toFixed(1) : 0,
+      adoption: totalUsers ? Math.round((active.cur / totalUsers) * 100) : 0,
+    },
+    daily,
+    topDashboards: dashRows.filter((d) => d.views).sort((a, b) => b.views - a.views).slice(0, 10),
+    unused: dashRows.filter((d) => d.status === 'published' && !d.views).slice(0, 20),
+    slowest: dashRows.filter((d) => d.avgMs != null).sort((a, b) => b.avgMs - a.avgMs).slice(0, 5),
+    byGroup: [...byGroup.values()].sort((a, b) => b.views - a.views),
+    hours, weekdays, topUsers, usersByGroup,
+  });
 });

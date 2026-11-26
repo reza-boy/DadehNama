@@ -14,6 +14,8 @@ import { hostedHandler } from './hosting/serve.js';
 import { startScheduler } from './etl/runner.js';
 import { publicAuth, auth } from './routes/auth.js';
 import { studio } from './routes/studio.js';
+import { setTimezone } from './lib/timezone.js';
+import { getSettings } from './store.js';
 import { groups } from './routes/groups.js';
 import { aiPackZip } from './kit/aipack.js';
 import { users } from './routes/users.js';
@@ -31,6 +33,7 @@ const nm = (...p) => path.join(config.root, 'node_modules', ...p);
 export async function createApp() {
   migrate();
   await seed();
+  setTimezone(getSettings().timezone);
 
   const app = express();
   app.disable('x-powered-by');

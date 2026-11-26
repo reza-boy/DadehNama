@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, LayoutGrid, Database, Table2, Workflow, Users, ShieldCheck, ScrollText, Settings, BookOpen,
-  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity, Sparkles, FolderTree, Gauge, ClipboardCheck, Shield,
+  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity, Sparkles, FolderTree, Gauge, ClipboardCheck, Shield, BarChart3,
 } from 'lucide-react';
 import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
@@ -45,9 +45,12 @@ const ADMIN_NAV: NavSection[] = [
     { to: '/admin/groups', label: 'گروه‌ها و بخش‌ها', icon: FolderTree, perms: ['groups.manage'] },
     { to: '/admin/roles', label: 'نقش‌ها و مجوزها', icon: ShieldCheck, perms: ['roles.view'] },
   ] },
-  { title: 'سامانه', items: [
-    { to: '/admin/monitoring', label: 'مانیتورینگ و عیب‌یابی', icon: Activity, perms: ['monitoring.view'] },
+  { title: 'پایش', items: [
+    { to: '/admin/analytics', label: 'آمار استفاده', icon: BarChart3, perms: ['monitoring.view'] },
+    { to: '/admin/monitoring', label: 'مانیتورینگ فنی', icon: Activity, perms: ['monitoring.view'] },
     { to: '/admin/audit', label: 'گزارش رویدادها', icon: ScrollText, perms: ['audit.view'] },
+  ] },
+  { title: 'سامانه', items: [
     { to: '/admin/settings', label: 'تنظیمات سامانه', icon: Settings, perms: ['settings.manage'] },
   ] },
 ];

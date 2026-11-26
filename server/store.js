@@ -336,6 +336,7 @@ export const run = (sql, ...p) => db.prepare(sql).run(...p);
 
 const DEFAULT_SETTINGS = {
   appName: 'داده‌نما',
+  timezone: '', // '' = the server's own timezone
   orgName: 'رصد هوشمند داده',
   // branding (Settings → نام و برند سامانه)
   loginTitle: 'از داده تا داشبورد، با هوش مصنوعی',

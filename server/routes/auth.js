@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { publicBranding, logoFile } from '../lib/branding.js';
 import { groupRef } from '../lib/groups.js';
+import { currentTimezone } from '../lib/timezone.js';
 import { one, all, run, getSettings } from '../store.js';
 import { HttpError, badRequest } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
@@ -72,7 +73,7 @@ publicAuth.post('/logout', (req, res) => {
 
 publicAuth.get('/config', (_req, res) => {
   const s = getSettings();
-  res.json({ ...publicBranding(s), defaultLocale: s.defaultLocale, passwordMinLength: s.passwordMinLength });
+  res.json({ ...publicBranding(s), timezone: currentTimezone(), defaultLocale: s.defaultLocale, passwordMinLength: s.passwordMinLength });
 });
 
 /** Organisation logo (public: shown on the login page). Served inert: SVG cannot run scripts here. */

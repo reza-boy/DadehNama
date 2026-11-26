@@ -427,7 +427,7 @@ export default function PipelineEditPage() {
             <div className="space-y-4">
               <Field label="نام پایپ‌لاین" htmlFor="pl-name"><Input id="pl-name" value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} /></Field>
               <Field label="توضیح" htmlFor="pl-desc"><Input id="pl-desc" value={meta.description} onChange={(e) => setMeta({ ...meta, description: e.target.value })} /></Field>
-              <Field label="زمان‌بندی اجرا" hint="به وقت تهران">
+              <Field label="زمان‌بندی اجرا" hint="به وقت سامانه (منطقه زمانی در تنظیمات سامانه)">
                 <Select aria-label="زمان‌بندی" value={isPreset ? meta.schedule : jal ? '__jalali' : '__custom'} onChange={(e) => setMeta({ ...meta, schedule: e.target.value === '__custom' ? '*/30 * * * *' : e.target.value === '__jalali' ? 'jalali:day=15@02:00' : e.target.value })}
                   options={[...SCHEDULE_PRESETS, { value: '__jalali', label: 'زمان‌بندی شمسی دلخواه…' }, { value: '__custom', label: 'عبارت cron دلخواه…' }]} />
               </Field>
@@ -435,7 +435,7 @@ export default function PipelineEditPage() {
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Field label="قاعده شمسی" className="sm:col-span-3"><Select aria-label="قاعده شمسی" value={jal.rule} onChange={(e) => setMeta({ ...meta, schedule: buildJalaliSchedule(e.target.value, jal.day, jal.time) })} options={JALALI_RULES} /></Field>
                   {jal.rule === 'day' && <Field label="روز ماه"><Select aria-label="روز ماه" value={String(jal.day)} onChange={(e) => setMeta({ ...meta, schedule: buildJalaliSchedule('day', Number(e.target.value), jal.time) })} options={Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: fa(i + 1) }))} /></Field>}
-                  <Field label="ساعت (تهران)"><Input type="time" dir="ltr" aria-label="ساعت" value={jal.time} onChange={(e) => e.target.value && setMeta({ ...meta, schedule: buildJalaliSchedule(jal.rule, jal.day, e.target.value) })} /></Field>
+                  <Field label="ساعت"><Input type="time" dir="ltr" aria-label="ساعت" value={jal.time} onChange={(e) => e.target.value && setMeta({ ...meta, schedule: buildJalaliSchedule(jal.rule, jal.day, e.target.value) })} /></Field>
                   {jal.rule === 'day' && jal.day > 29 && <p className="text-xs text-muted-foreground sm:col-span-3">در ماه‌های کوتاه‌تر، آخرین روز ماه اجرا می‌شود.</p>}
                 </div>
               )}

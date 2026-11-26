@@ -13,6 +13,7 @@ import ChangePasswordPage from '@/pages/ChangePassword';
 import OverviewPage from '@/pages/Overview';
 import StudioPage from '@/pages/Studio';
 import GroupsPage from '@/pages/Groups';
+import AnalyticsPage from '@/pages/Analytics';
 import AdminHomePage, { AdminReviewsPage } from '@/pages/AdminHome';
 import StudioEditPage from '@/pages/StudioEdit';
 import DashboardsPage from '@/pages/Dashboards';
@@ -65,6 +66,7 @@ function App() {
         <Route path="etl/:id" element={<Guard perms={['etl.view']}><PipelineEditPage /></Guard>} />
         <Route path="admin" element={<Guard perms={['dashboards.approve', 'users.view', 'groups.manage', 'roles.view', 'connections.view', 'datasets.view', 'etl.view', 'monitoring.view', 'audit.view', 'settings.manage']} any><AdminHomePage /></Guard>} />
         <Route path="admin/reviews" element={<Guard perms={['dashboards.approve']}><AdminReviewsPage /></Guard>} />
+        <Route path="admin/analytics" element={<Guard perms={['monitoring.view']}><AnalyticsPage /></Guard>} />
         <Route path="admin/groups" element={<Guard perms={['groups.manage']}><GroupsPage /></Guard>} />
         <Route path="admin/users" element={<Guard perms={['users.view']}><UsersPage /></Guard>} />
         <Route path="admin/roles" element={<Guard perms={['roles.view']}><RolesPage /></Guard>} />

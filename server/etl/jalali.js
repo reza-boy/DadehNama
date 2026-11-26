@@ -1,4 +1,5 @@
 import * as jalaali from 'jalaali-js';
+import { todayIso, zonedTime } from '../lib/timezone.js';
 
 const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -30,18 +31,16 @@ export function toGregorian(value) {
 
 // ---------------------------------------------------------------------------------------------
 // Jalali periods (dataset parameters) and Jalali schedules (pipelines).
-// Iran has used a fixed UTC+03:30 since daylight saving was abolished (2022).
+// «Today» and schedule times follow the platform timezone (server's own, or the one set in Settings).
 // ---------------------------------------------------------------------------------------------
-const TEHRAN_OFFSET = '+03:30';
-const tehranFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' });
 const iso = (gy, gm, gd) => `${gy}-${pad(gm)}-${pad(gd)}`;
 const jToIso = (jy, jm, jd) => { const g = jalaali.toGregorian(jy, jm, jd); return iso(g.gy, g.gm, g.gd); };
 const isoToJ = (s) => { const [y, m, d] = s.split('-').map(Number); return jalaali.toJalaali(y, m, d); };
 export const addDaysIso = (s, n) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const jalaliMonthLength = (jy, jm) => jalaali.jalaaliMonthLength(jy, jm);
 
-/** Today's Gregorian date in Tehran as 'YYYY-MM-DD'. */
-export const tehranTodayIso = (now = new Date()) => tehranFmt.format(now);
+/** Today's Gregorian date in the platform timezone as 'YYYY-MM-DD'. */
+export const tehranTodayIso = (now = new Date()) => todayIso(now);
 export const tehranTodayJalali = (now = new Date()) => isoToJ(tehranTodayIso(now));
 
 export const PERIOD_TYPES = ['jalali_year', 'jalali_quarter', 'jalali_month'];
@@ -119,7 +118,7 @@ export function nextJalaliRun(schedule, from = new Date()) {
   let day = tehranTodayIso(from);
   for (let i = 0; i < 400; i++, day = addDaysIso(day, 1)) {
     if (!matchesJalaliRule(p, isoToJ(day))) continue;
-    const at = new Date(`${day}T${pad(p.hour)}:${pad(p.minute)}:00${TEHRAN_OFFSET}`);
+    const at = zonedTime(day, p.hour, p.minute);
     if (at > from) return at;
   }
   return null;

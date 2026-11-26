@@ -458,7 +458,7 @@ export default function MonitoringPage() {
   const go = (t: string, params: Record<string, string> = {}) => setSp({ tab: t, hours, ...params });
   return (
     <>
-      <PageHeader title="مانیتورینگ و عیب‌یابی" description="وضعیت پایپ‌لاین‌ها، سلامت و بار پایگاه‌های داده، عملکرد داشبوردها و لاگ کامل کوئری‌ها و خطاها."
+      <PageHeader title="مانیتورینگ فنی" description="وضعیت پایپ‌لاین‌ها، سلامت و بار پایگاه‌های داده، عملکرد داشبوردها و لاگ کامل کوئری‌ها و خطاها."
         actions={['overview', 'databases', 'dashboards'].includes(tab) && <div className="w-44"><Select aria-label="بازه زمانی" value={hours} onChange={(e) => setParam('hours', e.target.value)} options={WINDOWS} /></div>} />
       <Tabs defaultValue="overview" value={tab} onValueChange={(t) => setSp({ tab: t, hours })} variant="underline">
         <div className="mb-6 -mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
