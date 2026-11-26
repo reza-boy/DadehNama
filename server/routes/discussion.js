@@ -126,7 +126,7 @@ discussion.post('/:cid/reply', (req, res) => {
   const body = cleanBody(req.body?.body, 3000);
   run("INSERT INTO dashboard_comments (dashboard_id, parent_id, user_id, kind, body, status) VALUES (?, ?, ?, 'reply', ?, 'published')", d.id, c.id, req.user.id, body);
   run("UPDATE dashboard_comments SET updated_at = datetime('now') WHERE id = ?", c.id);
-  if (mod && c.user_id && c.user_id !== req.user.id) notify(c.user_id, 'info', `پاسخ تیم داده درباره «${d.title}»`, body.slice(0, 200), `/d/${d.id}?discuss=1`);
+  if (mod && c.user_id && c.user_id !== req.user.id) notify(c.user_id, 'info', `پاسخ تیم حکمرانی داده درباره «${d.title}»`, body.slice(0, 200), `/d/${d.id}?discuss=1`);
   if (!mod) for (const uid of teamFor(d)) notify(uid, 'info', `پیگیری تازه درباره «${d.title}»`, body.slice(0, 200), `/feedback?dashboard=${d.id}`);
   res.status(201).json({ ok: true });
 });
@@ -150,7 +150,7 @@ discussion.post('/:cid/review', (req, res) => {
 discussion.post('/:cid/status', (req, res) => {
   const c = loadItem(req.params.cid);
   const d = viewable(req.user, c.dashboard_id);
-  if (!canModerate(req.user, d)) throw forbidden('وضعیت درخواست‌ها را تیم داده تغییر می‌دهد');
+  if (!canModerate(req.user, d)) throw forbidden('وضعیت درخواست‌ها را تیم حکمرانی داده تغییر می‌دهد');
   if (c.kind !== 'feedback') throw badRequest('فقط درخواست‌ها وضعیت دارند');
   const status = String(req.body?.status || '');
   if (!FEEDBACK_STATUS.includes(status)) throw badRequest('وضعیت نامعتبر است');

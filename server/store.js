@@ -338,6 +338,9 @@ const migrations = [
      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
    );
    CREATE INDEX idx_notifications_user ON notifications(user_id, id DESC);`,
+  // 11: formal address — salutation (mr | ms | '') and family name, used in greetings
+  `ALTER TABLE users ADD COLUMN salutation TEXT NOT NULL DEFAULT '';
+   ALTER TABLE users ADD COLUMN last_name TEXT NOT NULL DEFAULT '';`,
 ];
 
 export function migrate() {

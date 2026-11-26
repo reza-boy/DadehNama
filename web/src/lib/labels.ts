@@ -7,7 +7,7 @@ export const PERMISSION_GROUP_LABELS: Record<string, string> = {
   etl: 'پایپ‌لاین‌های ETL',
   users: 'کاربران',
   roles: 'نقش‌ها و مجوزها',
-  studio: 'استودیو داشبورد',
+  studio: 'استودیوی هوشمند داشبورد',
   feedback: 'نظرها و حکمرانی داده',
   system: 'سیستم',
 };

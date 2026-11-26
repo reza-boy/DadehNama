@@ -46,6 +46,8 @@ export function loadUserContext(userId) {
     username: user.username,
     email: user.email,
     fullName: user.full_name,
+    salutation: user.salutation || '',
+    lastName: user.last_name || '',
     department: user.department,
     attributes: JSON.parse(user.attributes || '{}'),
     status: user.status,
@@ -95,3 +97,6 @@ export const requirePerm = (...perms) => (req, _res, next) =>
 
 export const requireAnyPerm = (...perms) => (req, _res, next) =>
   perms.some((p) => req.user.permissions.has(p)) ? next() : next(forbidden());
+
+/** Formal address: 'mr' (آقای), 'ms' (خانم) or '' (none). */
+export const cleanSalutation = (v) => (['mr', 'ms'].includes(v) ? v : '');

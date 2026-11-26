@@ -7,6 +7,28 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const isNum = (t) => /int|num|dec|float|double|real|money/i.test(t || '');
 const isDate = (name, t) => /date|time/i.test(t || '') || /(^|_)(date|day|month|year|time|tarikh)$/i.test(name);
 
+/** Persian names for common column words; a column's own label (if the dataset defines one) wins. */
+const WORDS = {
+  revenue: 'درآمد', sales: 'فروش', amount: 'مبلغ', total: 'جمع', price: 'قیمت', cost: 'هزینه', profit: 'سود', margin: 'حاشیه سود',
+  orders: 'تعداد سفارش', order: 'سفارش', customers: 'تعداد مشتریان', customer: 'مشتری', users: 'تعداد کاربران', count: 'تعداد', qty: 'تعداد', quantity: 'تعداد',
+  avg: 'میانگین', average: 'میانگین', min: 'کمینه', max: 'بیشینه', sum: 'جمع', rate: 'نرخ', ratio: 'نسبت', share: 'سهم', growth: 'رشد', target: 'هدف',
+  region: 'منطقه', city: 'شهر', province: 'استان', branch: 'شعبه', product: 'محصول', category: 'دسته', channel: 'کانال فروش', department: 'واحد', employee: 'کارمند',
+  month: 'ماه', year: 'سال', day: 'روز', date: 'تاریخ', week: 'هفته', quarter: 'فصل', balance: 'مانده', debit: 'بدهکار', credit: 'بستانکار', account: 'حساب',
+  per: 'به ازای', value: 'مقدار', name: 'نام', status: 'وضعیت', id: 'شناسه',
+};
+const PHRASES = { avg_order: 'میانگین مبلغ سفارش', avg_order_value: 'میانگین مبلغ سفارش', order_count: 'تعداد سفارش', customer_count: 'تعداد مشتریان', total_sales: 'جمع فروش', total_revenue: 'جمع درآمد' };
+export function faLabel(col) {
+  const name = typeof col === 'string' ? col : col?.name;
+  if (col && typeof col === 'object' && col.label) return col.label;
+  const key = String(name || '').toLowerCase();
+  if (PHRASES[key]) return PHRASES[key];
+  if (/[\u0600-\u06FF]/.test(key)) return name;
+  const parts = key.split(/[_\s-]+/).filter(Boolean);
+  if (!parts.length || !parts.every((w) => WORDS[w])) return name;
+  // "avg_price" → «میانگین قیمت»; single words map directly
+  return parts.map((w) => WORDS[w]).join(' ');
+}
+
 /** Decide how a dataset is shown, from its columns and (if known) row count. */
 export function planSlot(ds) {
   const cols = ds.columns || [];
@@ -29,7 +51,7 @@ export function templateDashboard({ title, datasets }) {
       sample: (ds.sample || []).slice(0, 5),
     })),
   };
-  const slots = datasets.map((ds) => ({ ds, plan: planSlot(ds) }));
+  const slots = datasets.map((ds) => ({ ds, plan: { ...planSlot(ds), labels: Object.fromEntries((ds.columns || []).map((c) => [c.name, faLabel(c)])) } }));
   const cards = slots.map(({ ds, plan }) => `
     <section class="card${plan.kind === 'kpi' ? ' kpis' : plan.kind === 'table' ? ' wide' : ''}">
       <h2>${esc(ds.name)}</h2>
@@ -59,9 +81,9 @@ ${JSON.stringify(manifest, null, 2)}
     h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
     .chart { height: 300px; direction: ltr; }
     .kpi-row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-    .kpi { border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-    .kpi .label { color: var(--muted); font-size: 12px; }
-    .kpi .value { font-size: 26px; font-weight: 700; margin-top: 6px; color: var(--prism-accent, var(--fg)); }
+    .kpi { border: 1px solid var(--border); border-radius: 12px; padding: 16px 14px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .kpi .label { color: var(--muted); font-size: 13px; }
+    .kpi .value { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 26px; font-weight: 700; margin-top: 6px; color: var(--prism-accent, var(--fg)); }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
@@ -79,6 +101,9 @@ ${JSON.stringify(manifest, null, 2)}
     var charts = [];
     function css(name, fallback) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback; }
     function fmt(v) { return typeof v === 'number' ? F.number(v) : (v == null ? '—' : String(v)); }
+    // large figures read as «۳۴۱٫۸ میلیون» rather than a long string of digits
+    function big(v) { return typeof v === 'number' && Math.abs(v) >= 1e6 ? F.compact(v) : fmt(v); }
+    function lbl(plan, c) { return (plan.labels && plan.labels[c]) || c; }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function render(key, plan, rows) {
       var el = document.getElementById('slot-' + key);
@@ -87,11 +112,11 @@ ${JSON.stringify(manifest, null, 2)}
       if (old) { old.dispose(); charts = charts.filter(function (c) { return c !== old; }); }
       if (!rows.length) { el.innerHTML = '<div class="loading">داده‌ای برای نمایش نیست</div>'; return; }
       if (plan.kind === 'kpi') {
-        el.innerHTML = plan.nums.map(function (n) { return '<div class="kpi"><div class="label">' + esc(n) + '</div><div class="value">' + fmt(rows[0][n]) + '</div></div>'; }).join('');
+        el.innerHTML = plan.nums.map(function (n) { return '<div class="kpi"><div class="label">' + esc(lbl(plan, n)) + '</div><div class="value" title="' + esc(fmt(rows[0][n])) + '">' + big(rows[0][n]) + '</div></div>'; }).join('');
       } else if (plan.kind === 'table') {
         var cols = plan.cols.length ? plan.cols : Object.keys(rows[0]);
-        el.innerHTML = '<table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-          rows.slice(0, 50).map(function (r) { return '<tr>' + cols.map(function (c) { return '<td>' + esc(fmt(r[c])) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+        el.innerHTML = '<table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(lbl(plan, c)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          rows.slice(0, 50).map(function (r) { return '<tr>' + cols.map(function (c) { return '<td>' + esc(big(r[c])) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
       } else {
         el.innerHTML = '';
         var chart = echarts.init(el);
@@ -100,10 +125,10 @@ ${JSON.stringify(manifest, null, 2)}
           textStyle: { fontFamily: 'Vazirmatn' },
           color: [css('--prism-accent', '#F5A524')],
           grid: { left: 8, right: 8, top: 16, bottom: 8, containLabel: true },
-          tooltip: { trigger: 'axis' },
+          tooltip: { trigger: 'axis', valueFormatter: function (v) { return big(v); } },
           xAxis: { type: 'category', data: rows.map(function (r) { return plan.kind === 'line' ? F.date(r[plan.dim]) : r[plan.dim]; }), axisLabel: { color: css('--muted', '#888') } },
           yAxis: { type: 'value', axisLabel: { color: css('--muted', '#888'), formatter: function (v) { return F.compact(v); } }, splitLine: { lineStyle: { color: css('--border', '#eee') } } },
-          series: [{ type: plan.kind, data: rows.map(function (r) { return r[plan.value]; }), smooth: true, barMaxWidth: 36, areaStyle: plan.kind === 'line' ? { opacity: 0.12 } : undefined }],
+          series: [{ name: lbl(plan, plan.value), type: plan.kind, data: rows.map(function (r) { return r[plan.value]; }), smooth: true, barMaxWidth: 36, areaStyle: plan.kind === 'line' ? { opacity: 0.12 } : undefined }],
         });
       }
     }

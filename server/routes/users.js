@@ -3,7 +3,7 @@ import { one, all, run, tx } from '../store.js';
 import { badRequest, notFound, forbidden, parseJSON } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { randomToken } from '../lib/crypto.js';
-import { requirePerm, hashPassword, validatePassword } from '../auth/session.js';
+import { requirePerm, hashPassword, validatePassword, cleanSalutation } from '../auth/session.js';
 import { groupRef, groupIndex, descendants } from '../lib/groups.js';
 
 export const users = Router();
@@ -14,7 +14,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function serialize(u) {
   const roles = all('SELECT r.id, r.name FROM roles r JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = ? ORDER BY r.name', u.id);
   return {
-    id: u.id, username: u.username, email: u.email, fullName: u.full_name, department: u.department,
+    id: u.id, username: u.username, email: u.email, fullName: u.full_name, salutation: u.salutation || '', lastName: u.last_name || '', department: u.department,
     attributes: parseJSON(u.attributes, {}), status: u.status, mustChangePassword: !!u.must_change_password,
     locked: !!(u.locked_until && new Date(u.locked_until + 'Z') > new Date()),
     lastLoginAt: u.last_login_at, createdAt: u.created_at, roles, group: groupRef(u.group_id),
@@ -112,8 +112,8 @@ users.post('/', requirePerm('users.manage'), async (req, res) => {
   if (!generated) validatePassword(password);
   const hash = await hashPassword(password);
   const id = tx(() => {
-    const r = run('INSERT INTO users (username, email, full_name, department, attributes, password_hash, must_change_password, group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      username, email, String(b.fullName).trim(), b.department ? String(b.department).trim() : null, JSON.stringify(cleanAttributes(b.attributes)), hash, b.mustChangePassword === false ? 0 : 1, groupId);
+    const r = run('INSERT INTO users (username, email, full_name, salutation, last_name, department, attributes, password_hash, must_change_password, group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      username, email, String(b.fullName).trim(), cleanSalutation(b.salutation), String(b.lastName || '').trim().slice(0, 80), b.department ? String(b.department).trim() : null, JSON.stringify(cleanAttributes(b.attributes)), hash, b.mustChangePassword === false ? 0 : 1, groupId);
     setRoles(r.lastInsertRowid, b.roleIds);
     return Number(r.lastInsertRowid);
   });
@@ -138,6 +138,8 @@ users.patch('/:id', requirePerm('users.manage'), (req, res) => {
   const groupId = cleanGroup(b.groupId, { required: false });
   tx(() => {
     if (groupId !== undefined && groupId !== u.group_id) run('UPDATE users SET group_id = ? WHERE id = ?', groupId, u.id);
+    if (b.salutation !== undefined) run('UPDATE users SET salutation = ? WHERE id = ?', cleanSalutation(b.salutation), u.id);
+    if (b.lastName !== undefined) run('UPDATE users SET last_name = ? WHERE id = ?', String(b.lastName || '').trim().slice(0, 80), u.id);
     run(`UPDATE users SET email = ?, full_name = ?, department = ?, attributes = ?, status = ?,
            token_version = token_version + ?, updated_at = datetime('now') WHERE id = ?`,
       email,

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Link } from 'react-router-dom';
 import { MessagesSquare, ClipboardCheck, Users, FolderTree, ShieldCheck, Database, Table2, Workflow, Activity, LayoutGrid, AlertTriangle, ArrowLeft } from 'lucide-react';
 import { get } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { useAuth, formalName } from '@/lib/auth';
 import { cn, fa } from '@/lib/utils';
 import { relTime } from '@/lib/format';
 import { PageHeader, SectionCard, useAsync, ErrorBox, LoadingBlock } from '@/components/app/common';
@@ -32,7 +32,7 @@ export default function AdminHomePage() {
 
   return (
     <>
-      <PageHeader title="پیشخوان مدیریت" description={`${me?.fullName}، این‌ها بخش‌هایی است که مدیریتشان با شماست. موارد نیازمند توجه با رنگ هشدار مشخص شده‌اند.`} />
+      <PageHeader title="پیشخوان مدیریت" description={`${formalName(me)}، بخش‌های زیر در حوزه مدیریت شما قرار دارد. موارد نیازمند اقدام با رنگ هشدار مشخص شده‌اند.`} />
       <ErrorBox error={error} />
       <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {tiles.map((t) => (

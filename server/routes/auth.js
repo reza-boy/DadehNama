@@ -5,7 +5,7 @@ import { currentTimezone } from '../lib/timezone.js';
 import { one, all, run, getSettings } from '../store.js';
 import { HttpError, badRequest } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
-import { authenticate, issueSession, clearSession, verifyPassword, hashPassword, validatePassword, loadUserContext } from '../auth/session.js';
+import { authenticate, issueSession, clearSession, verifyPassword, hashPassword, validatePassword, loadUserContext, cleanSalutation } from '../auth/session.js';
 import { PERMISSION_GROUPS } from '../auth/permissions.js';
 
 export const publicAuth = Router();
@@ -24,7 +24,7 @@ const recordFailure = (ip) => recent(ip).push(Date.now());
 
 export function serializeMe(ctx) {
   return {
-    id: ctx.id, username: ctx.username, email: ctx.email, fullName: ctx.fullName, department: ctx.department,
+    id: ctx.id, username: ctx.username, email: ctx.email, fullName: ctx.fullName, salutation: ctx.salutation, lastName: ctx.lastName, department: ctx.department,
     mustChangePassword: ctx.mustChangePassword, locale: ctx.locale, theme: ctx.theme,
     roles: ctx.roles, permissions: [...ctx.permissions], group: groupRef(ctx.groupId),
     steward: stewardGroups(ctx).length > 0,
@@ -147,8 +147,10 @@ auth.post('/logout-others', (req, res) => {
 });
 
 auth.patch('/profile', (req, res) => {
-  const { fullName, locale, theme, department } = req.body || {};
+  const { fullName, locale, theme, department, salutation, lastName } = req.body || {};
   if (fullName !== undefined && !String(fullName).trim()) throw badRequest('نام نمی‌تواند خالی باشد');
+  if (salutation !== undefined) run('UPDATE users SET salutation = ? WHERE id = ?', cleanSalutation(salutation), req.user.id);
+  if (lastName !== undefined) run('UPDATE users SET last_name = ? WHERE id = ?', String(lastName || '').trim().slice(0, 80), req.user.id);
   if (department !== undefined) run("UPDATE users SET department = ?, updated_at = datetime('now') WHERE id = ?", String(department || '').trim().slice(0, 120) || null, req.user.id);
   run(`UPDATE users SET full_name = COALESCE(?, full_name), locale = COALESCE(?, locale), theme = COALESCE(?, theme), theme_chosen = CASE WHEN ? IS NULL THEN theme_chosen ELSE 1 END, updated_at = datetime('now') WHERE id = ?`,
     fullName ? String(fullName).trim().slice(0, 120) : null,

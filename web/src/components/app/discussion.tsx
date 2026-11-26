@@ -75,7 +75,7 @@ export function ItemActions({ x, canModerate, onDone }: { x: Item; canModerate: 
       </div>
       {open && (
         <div className="space-y-2">
-          <Textarea rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder={canModerate ? 'پاسخ یا توضیح تیم داده…' : 'توضیح بیشتر…'} aria-label="متن پاسخ" />
+          <Textarea rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder={canModerate ? 'پاسخ یا توضیح تیم حکمرانی داده…' : 'توضیح بیشتر…'} aria-label="متن پاسخ" />
           <div className="flex gap-2">
             <Button size="sm" disabled={!reply.trim()} onClick={() => act(() => post(`/discussion/${x.id}/reply`, { body: reply }), 'پاسخ ثبت شد').then(() => { setReply(''); setOpen(false); })}><Send className="size-4" />ارسال</Button>
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>انصراف</Button>
@@ -160,7 +160,7 @@ export function DiscussionPanel({ dashboardId, data, reload, onClose }: { dashbo
           <TabsList>
             <TabsTrigger value="insights">تحلیل‌ها{!!data?.insights.length && ` (${fa(data.insights.length)})`}</TabsTrigger>
             <TabsTrigger value="comments">نظرها{!!data?.comments.length && ` (${fa(data.comments.length)})`}{mod && !!data?.pending && <Badge variant="warning" className="ms-1">{fa(data.pending)}</Badge>}</TabsTrigger>
-            <TabsTrigger value="feedback">به تیم داده</TabsTrigger>
+            <TabsTrigger value="feedback">تیم حکمرانی داده</TabsTrigger>
           </TabsList>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -202,10 +202,10 @@ export function DiscussionPanel({ dashboardId, data, reload, onClose }: { dashbo
 
           <TabsContent value="feedback" className="space-y-3 p-4">
             <div className="space-y-2 rounded-control border border-border p-3">
-              <p className="text-xs leading-6 text-muted-foreground">پیشنهاد، مشکل داده یا درخواست تغییر را مستقیم برای تیم داده بفرستید. این بخش خصوصی است و فقط شما و تیم داده آن را می‌بینید.</p>
+              <p className="text-xs leading-6 text-muted-foreground">پیشنهاد، مشکل داده یا درخواست تغییر را مستقیم برای تیم حکمرانی داده بفرستید. این بخش خصوصی است و فقط شما و تیم حکمرانی داده آن را می‌بینید.</p>
               <Field label="نوع"><Select aria-label="نوع درخواست" value={fb.category} onChange={(e) => setFb({ ...fb, category: e.target.value })} options={Object.entries(data?.categories || {}).map(([value, label]) => ({ value, label }))} /></Field>
               <Textarea rows={3} value={fb.body} onChange={(e) => setFb({ ...fb, body: e.target.value })} placeholder="مثلاً: ستون «فروش خالص» با گزارش مالی هم‌خوان نیست؛ لطفاً بررسی شود." aria-label="متن درخواست" />
-              <Button size="sm" disabled={!fb.body.trim()} onClick={() => send({ kind: 'feedback', ...fb }, 'برای تیم داده ارسال شد', () => setFb({ ...fb, body: '' }))}><Send className="size-4" />ارسال به تیم داده</Button>
+              <Button size="sm" disabled={!fb.body.trim()} onClick={() => send({ kind: 'feedback', ...fb }, 'برای تیم حکمرانی داده ارسال شد', () => setFb({ ...fb, body: '' }))}><Send className="size-4" />ارسال به تیم حکمرانی داده</Button>
             </div>
             {!!data?.feedback.length && <p className="text-xs font-medium text-muted-foreground">{mod ? 'درخواست‌های این داشبورد' : 'درخواست‌های من'}</p>}
             {data?.feedback.map((x) => (

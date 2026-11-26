@@ -47,6 +47,9 @@ SDK LIFECYCLE
 - Click-to-filter: Prism.setFilter('region', value)  (key must exist in manifest filters)
 - Formatting (always use for visible numbers/dates): Prism.format.number(n), .compact(n), .toman(n), .percent(n), .date(iso), .month(iso)
   Money is in Toman, unit after the number.
+- Large figures (>= 1,000,000) in KPI tiles, tables and tooltips use Prism.format.compact(n) so they read as «۳۴۱٫۸ میلیارد» / «۵۲٫۵ میلیون», never a long string of digits.
+- Every visible label (KPI titles, column headers, series names, axis names) is Persian. Column keys stay Latin snake_case in the manifest, but never show them to the user: map e.g. revenue → «درآمد», orders → «تعداد سفارش», avg_order → «میانگین مبلغ سفارش».
+- KPI tiles: label and value centred, value on one line with tabular numerals.
 
 THEME
 - Support light and dark. The SDK sets <html data-theme="light|dark">. Define colors as CSS variables for both.

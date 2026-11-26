@@ -29,7 +29,7 @@ const USER_NAV: NavSection[] = [
     { to: '/feedback', label: 'نظرات و درخواست‌ها', icon: MessagesSquare, perms: ['feedback.manage', 'dashboards.admin'], any: true, steward: true },
   ] },
   { title: 'ساخت داشبورد', items: [
-    { to: '/studio', label: 'استودیو داشبورد', icon: Sparkles, perms: ['studio.use'] },
+    { to: '/studio', label: 'استودیوی هوشمند', icon: Sparkles, perms: ['studio.use'] },
     { to: '/kit', label: 'راهنمای ساخت داشبورد', icon: BookOpen, perms: ['dashboards.upload', 'dashboards.bind', 'datasets.manage', 'studio.use'], any: true },
   ] },
 ];
@@ -210,8 +210,8 @@ export function AppLayout() {
     <div className="min-h-dvh lg:grid lg:grid-cols-[256px_1fr]">
       {/* Desktop sidebar — inline-start (right) */}
       <div className="sticky top-0 hidden h-dvh lg:block">
-        <Sidebar className="sidebar-surface h-full w-full overflow-y-auto rounded-none border-0 px-3 pt-4" header={<div className="space-y-2 pb-2"><Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} />{admin && <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--sidebar-active)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--sidebar-indicator)]"><Shield className="size-3" />پنل مدیریت</span>}</div>}
-          footer={<div className="sidebar-girih -mx-3 -mb-2 flex min-h-28 items-end px-3 pb-3"><p className="rounded-control bg-[var(--sidebar)]/80 px-2 text-[11px] text-muted-foreground">نسخه ۱٫۰</p></div>}>
+        <Sidebar className="sidebar-surface sidebar-girih h-full w-full overflow-y-auto rounded-none border-0 px-3 pt-4" header={<div className="space-y-2 pb-2"><Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} />{admin && <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--sidebar-active)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--sidebar-indicator)]"><Shield className="size-3" />پنل مدیریت</span>}</div>}
+          footer={<div className="flex items-end pb-3"><p className="rounded-control bg-[var(--sidebar)]/80 px-2 text-[11px] text-muted-foreground">نسخه ۱٫۰</p></div>}>
           <Nav />
         </Sidebar>
       </div>
@@ -221,7 +221,7 @@ export function AppLayout() {
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="منوی اصلی">
           <div className="absolute inset-0 bg-black/60" onClick={() => setDrawer(false)} />
           <div className="absolute inset-y-0 start-0 w-72 p-3">
-            <Sidebar className="sidebar-surface h-full w-full overflow-y-auto shadow-overlay" header={
+            <Sidebar className="sidebar-surface sidebar-girih h-full w-full overflow-y-auto shadow-overlay" header={
               <div className="flex items-center justify-between"><Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} /><Button variant="ghost" size="icon" aria-label="بستن منو" onClick={() => setDrawer(false)}><X className="size-5" /></Button></div>
             }>
               <Nav onNavigate={() => setDrawer(false)} />

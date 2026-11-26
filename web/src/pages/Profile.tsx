@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
 import { LogOut, Moon, Sun, Folder, Globe2, ShieldCheck, CheckCircle2, XCircle } from 'lucide-react';
-import { useAuth } from '@/lib/auth';
+import { useAuth, formalName, SALUTATIONS } from '@/lib/auth';
+import { Select } from '@/components/ui/select';
 import { get, patch, post } from '@/lib/api';
 import { cn, fa } from '@/lib/utils';
 import { faDateTime, relTime } from '@/lib/format';
@@ -18,12 +19,12 @@ type Node = { id: number; name: string; isPublic: boolean; count: number; childr
 export default function ProfilePage() {
   const { me, setMe, theme, setTheme } = useAuth();
   const { toast } = useToast();
-  const [f, setF] = React.useState({ fullName: me?.fullName || '', department: me?.department || '' });
+  const [f, setF] = React.useState({ fullName: me?.fullName || '', salutation: me?.salutation || '', lastName: me?.lastName || '', department: me?.department || '' });
   const [error, setError] = React.useState<Error | null>(null);
   const info = useAsync((s) => get('/auth/profile', s), []);
   const sections = useAsync((s) => get<{ groups: Node[] }>('/groups/menu', s), []);
   if (!me) return null;
-  const dirty = f.fullName !== me.fullName || f.department !== (me.department || '');
+  const dirty = f.fullName !== me.fullName || f.department !== (me.department || '') || f.salutation !== (me.salutation || '') || f.lastName !== (me.lastName || '');
   const save = async () => {
     setError(null);
     try { const r = await patch('/auth/profile', f); setMe(r.user); toast({ title: 'اطلاعات ذخیره شد', variant: 'success' }); } catch (e) { setError(e as Error); }
@@ -46,6 +47,8 @@ export default function ProfilePage() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="نام و نام خانوادگی" htmlFor="fn"><Input id="fn" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></Field>
+              <Field label="عنوان" htmlFor="sal" hint="در خوشامدگویی سامانه استفاده می‌شود"><Select id="sal" value={f.salutation} onChange={(e) => setF({ ...f, salutation: e.target.value as any })} options={SALUTATIONS} /></Field>
+              <Field label="نام خانوادگی" htmlFor="ln" hint={`نمایش: ${formalName({ ...f }) || '—'}`}><Input id="ln" value={f.lastName} placeholder="مثلاً احمدی" onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
               <Field label="سمت" htmlFor="jt"><Input id="jt" value={f.department} placeholder="مثلاً کارشناس ارشد حسابداری" onChange={(e) => setF({ ...f, department: e.target.value })} /></Field>
             </div>
             <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">

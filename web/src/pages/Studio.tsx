@@ -97,7 +97,7 @@ export default function StudioPage() {
 
   return (
     <>
-      <PageHeader title="استودیو داشبورد" description="داده‌هایتان را انتخاب کنید، داشبورد را با کمک هوش مصنوعی بسازید، روی داده واقعی امتحان و ویرایش کنید و برای انتشار بفرستید."
+      <PageHeader title="استودیوی هوشمند داشبورد" description="داده‌هایتان را انتخاب کنید، داشبورد را با کمک هوش مصنوعی بسازید، روی داده واقعی امتحان و ویرایش کنید و برای انتشار بفرستید."
         actions={<Button onClick={() => setCreating(true)}><Plus className="size-4" />داشبورد جدید</Button>} />
       <div className="mb-6 flex flex-wrap items-center gap-2"><AiBadge ai={status.data?.ai} /></div>
       <ErrorBox error={mine.error || status.error} />

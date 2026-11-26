@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LayoutGrid, ArrowLeft, Eye, Workflow } from 'lucide-react';
-import { useAuth } from '@/lib/auth';
+import { useAuth, formalName } from '@/lib/auth';
 import { get } from '@/lib/api';
 import { fa } from '@/lib/utils';
 import { relTime, faCount, jalaliDayLabel } from '@/lib/format';
@@ -39,7 +39,7 @@ export default function OverviewPage() {
 
   return (
     <>
-      <PageHeader title={`${greet}، ${me?.fullName}`} description="خلاصه‌ای از داشبوردها و وضعیت داده‌های سازمان"
+      <PageHeader title={`${greet}، ${formalName(me)}`} description="خلاصه‌ای از داشبوردها و وضعیت داده‌های سازمان"
         actions={can('dashboards.upload') && <Button onClick={() => nav('/dashboards?upload=1')}>آپلود داشبورد</Button>} />
       <ErrorBox error={error} className="mb-4" />
       {loading && !data ? <LoadingBlock rows={4} /> : data && (

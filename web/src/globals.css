@@ -130,10 +130,11 @@
 .sidebar-surface [aria-current="page"]::after {
   content: ""; position: absolute; inset-block: 6px; inset-inline-start: -8px; width: 3px; border-radius: 3px; background: var(--sidebar-indicator);
 }
-/* Girih pattern at the foot of the sidebar */
+/* Girih pattern behind the whole sidebar; scrolls with the menu */
 .sidebar-girih {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cpath d='M28 6l6.4 8.6 10.6-1.6-1.6 10.6L52 30l-8.6 6.4 1.6 10.6-10.6-1.6L28 54l-6.4-8.6L11 47l1.6-10.6L4 30l8.6-6.4L11 13l10.6 1.6z' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.2'/%3E%3C/svg%3E");
   background-size: 56px 56px;
+  background-attachment: local;
 }
 
 @theme inline {

@@ -8,6 +8,8 @@ export type Me = {
   username: string;
   email: string;
   fullName: string;
+  salutation?: '' | 'mr' | 'ms';
+  lastName?: string;
   department: string | null;
   mustChangePassword: boolean;
   locale: string;
@@ -110,4 +112,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [me, loading, branding, orgName, appName, refresh, theme]);
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
+}
+
+export const SALUTATIONS = [
+  { value: '', label: 'بدون عنوان' },
+  { value: 'mr', label: 'آقا' },
+  { value: 'ms', label: 'خانم' },
+];
+
+/** Formal address used in greetings: «خانم احمدی» / «آقای رضایی»; falls back to the full name when no title is set. */
+export function formalName(u: { fullName?: string; salutation?: string; lastName?: string } | null | undefined): string {
+  if (!u) return '';
+  const full = (u.fullName || '').trim();
+  const family = (u.lastName || '').trim() || full.split(/\s+/).slice(1).join(' ') || full;
+  if (u.salutation === 'ms') return `خانم ${family}`;
+  if (u.salutation === 'mr') return `آقای ${family}`;
+  return full;
 }

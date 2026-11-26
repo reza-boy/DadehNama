@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { UserPlus, MoreHorizontal, Pencil, KeyRound, LockOpen, UserX, UserCheck, Trash2, Copy, Lock } from 'lucide-react';
 import { GroupSelect } from '@/components/app/group-select';
-import { useAuth } from '@/lib/auth';
+import { useAuth, SALUTATIONS } from '@/lib/auth';
 import { get, post, patch, del } from '@/lib/api';
 import { relTime } from '@/lib/format';
 import { Button } from '@/components/ui/button';
@@ -17,22 +17,22 @@ import { DataTable, type Column } from '@/components/ui/data-table';
 import { useToast } from '@/components/ui/toast';
 import { PageHeader, useAsync, ErrorBox, KeyValueEditor } from '@/components/app/common';
 
-type User = { id: number; username: string; email: string; fullName: string; department: string | null; attributes: Record<string, string>; status: 'active' | 'disabled'; locked: boolean; mustChangePassword: boolean; lastLoginAt: string | null; roles: { id: number; name: string }[]; group: { id: number; name: string; path: string[] } | null };
+type User = { id: number; username: string; email: string; fullName: string; salutation?: string; lastName?: string; department: string | null; attributes: Record<string, string>; status: 'active' | 'disabled'; locked: boolean; mustChangePassword: boolean; lastLoginAt: string | null; roles: { id: number; name: string }[]; group: { id: number; name: string; path: string[] } | null };
 
 function UserDialog({ open, onOpenChange, editing, roles, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; editing: User | null; roles: { id: number; name: string }[]; onSaved: (r: any) => void }) {
-  const blank = { username: '', email: '', fullName: '', department: '', groupId: null as number | null, password: '', roleIds: [] as string[], attributes: {} as Record<string, string>, generate: true };
+  const blank = { username: '', email: '', fullName: '', salutation: '', lastName: '', department: '', groupId: null as number | null, password: '', roleIds: [] as string[], attributes: {} as Record<string, string>, generate: true };
   const [f, setF] = React.useState(blank);
   const [error, setError] = React.useState<any>(null);
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => {
     if (!open) return;
     setError(null);
-    setF(editing ? { ...blank, username: editing.username, email: editing.email, fullName: editing.fullName, department: editing.department || '', groupId: editing.group?.id ?? null, roleIds: editing.roles.map((r) => String(r.id)), attributes: editing.attributes, generate: false } : blank);
+    setF(editing ? { ...blank, username: editing.username, email: editing.email, fullName: editing.fullName, salutation: editing.salutation || '', lastName: editing.lastName || '', department: editing.department || '', groupId: editing.group?.id ?? null, roleIds: editing.roles.map((r) => String(r.id)), attributes: editing.attributes, generate: false } : blank);
   }, [open, editing]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async () => {
     setBusy(true); setError(null);
     try {
-      const body = { email: f.email, fullName: f.fullName, department: f.department, groupId: f.groupId, roleIds: f.roleIds.map(Number), attributes: Object.fromEntries(Object.entries(f.attributes).filter(([k]) => k.trim())) };
+      const body = { email: f.email, fullName: f.fullName, salutation: f.salutation, lastName: f.lastName, department: f.department, groupId: f.groupId, roleIds: f.roleIds.map(Number), attributes: Object.fromEntries(Object.entries(f.attributes).filter(([k]) => k.trim())) };
       onSaved(editing ? await patch(`/users/${editing.id}`, body) : await post('/users', { ...body, username: f.username, password: f.generate ? undefined : f.password }));
     } catch (e) { setError(e); } finally { setBusy(false); }
   };
@@ -44,6 +44,7 @@ function UserDialog({ open, onOpenChange, editing, roles, onSaved }: { open: boo
         <ErrorBox error={error} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="نام و نام خانوادگی" htmlFor="u-fn"><Input id="u-fn" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></Field>
+          <Field label="عنوان و نام خانوادگی" hint="برای خطاب رسمی، مانند «خانم احمدی»"><div className="flex gap-2"><div className="w-32 shrink-0"><Select aria-label="عنوان" value={f.salutation} onChange={(e) => setF({ ...f, salutation: e.target.value })} options={SALUTATIONS} /></div><Input aria-label="نام خانوادگی" value={f.lastName} placeholder="نام خانوادگی" onChange={(e) => setF({ ...f, lastName: e.target.value })} /></div></Field>
           <Field label="گروه سازمانی" hint="واحدی که کاربر در آن کار می‌کند؛ داشبوردهای منو بر همین اساس نمایش داده می‌شوند."><GroupSelect value={f.groupId} onChange={(groupId) => setF({ ...f, groupId })} ariaLabel="گروه سازمانی" /></Field>
           <Field label="سمت (اختیاری)" htmlFor="u-dep"><Input id="u-dep" value={f.department} placeholder="مثلاً کارشناس ارشد حسابداری" onChange={(e) => setF({ ...f, department: e.target.value })} /></Field>
           <Field label="نام کاربری" htmlFor="u-un" hint="حروف لاتین، عدد، نقطه، خط تیره"><Input id="u-un" dir="ltr" autoComplete="off" disabled={!!editing} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></Field>

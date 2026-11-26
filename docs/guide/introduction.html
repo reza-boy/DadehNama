@@ -5,17 +5,20 @@
 <style>
 /* Layout: a reading column with a sticky table of contents at the inline-start (right) edge; sections are numbered because the document is read in order. */
 :root {
-  --bg: #f6f6f4; --surface: #ffffff; --sunken: #eeeeeb; --fg: #17171a; --muted: #5d5d66; --line: #dedeE2;
-  --accent: #b4520f; --accent-soft: #fbeee2; --accent-fg: #ffffff; --ok: #0f7a55; --warn: #9a6400;
+  --bg: #f4f7f8; --surface: #ffffff; --sunken: #e9eff1; --fg: #16252e; --muted: #526470; --line: #d6e0e4;
+  --accent: #0f8b83; --accent-soft: #e2f3f1; --accent-fg: #ffffff; --sand: #a8813f; --ok: #0f7a55; --warn: #9a6400;
+  --path-live: #008f86; --path-etl: #b27419;
   --font-body: "Vazirmatn", "Tahoma", sans-serif; --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0e0e10; --surface: #16161a; --sunken: #1d1d22; --fg: #f1f1ee; --muted: #a3a3ab; --line: #2a2a31;
-  --accent: #f5a524; --accent-soft: #2a1f0e; --accent-fg: #1d1404; --ok: #34d399; --warn: #fbbf24; color-scheme: dark; } }
+  --bg: #1f252b; --surface: #283038; --sunken: #222a31; --fg: #eef2f3; --muted: #a6b2b9; --line: #38424b;
+  --accent: #6bd2c4; --accent-soft: #1d3a37; --accent-fg: #0f2e2a; --sand: #d8b47a; --ok: #34d399; --warn: #fbbf24;
+  --path-live: #2aa89b; --path-etl: #c98a2e; color-scheme: dark; } }
 :root[data-theme="dark"] {
-  --bg: #0e0e10; --surface: #16161a; --sunken: #1d1d22; --fg: #f1f1ee; --muted: #a3a3ab; --line: #2a2a31;
-  --accent: #f5a524; --accent-soft: #2a1f0e; --accent-fg: #1d1404; --ok: #34d399; --warn: #fbbf24; color-scheme: dark; }
+  --bg: #1f252b; --surface: #283038; --sunken: #222a31; --fg: #eef2f3; --muted: #a6b2b9; --line: #38424b;
+  --accent: #6bd2c4; --accent-soft: #1d3a37; --accent-fg: #0f2e2a; --sand: #d8b47a; --ok: #34d399; --warn: #fbbf24;
+  --path-live: #2aa89b; --path-etl: #c98a2e; color-scheme: dark; }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -49,7 +52,7 @@ main { min-width: 0; }
 
 .hero { padding-bottom: 2rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
 .hero .eyebrow { display: inline-flex; align-items: center; gap: .5rem; font-size: 13px; color: var(--accent); font-weight: 600; }
-.hero .eyebrow svg { width: 26px; height: 26px; }
+.hero .eyebrow img { width: 26px; height: 26px; }
 .hero h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); font-weight: 800; margin-top: .6rem; letter-spacing: 0; }
 .hero h1 span { color: var(--accent); }
 .hero .lead { font-size: 1.15rem; color: var(--muted); max-width: 62ch; margin-top: .8rem; }
@@ -85,19 +88,32 @@ td code { white-space: nowrap; }
 .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 999px; background: var(--sunken); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .pill.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 
-/* architecture flow */
-.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 1.2rem; align-items: stretch; }
-.flow .node { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; position: relative; min-width: 0; }
-.flow .node b { display: block; font-size: 14px; }
-.flow .node span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.7; margin-top: 4px; }
-.flow .node.key { border-color: var(--accent); }
-.flow .node:not(:last-child)::after { content: "←"; position: absolute; inset-inline-end: -10px; top: 50%; transform: translate(-50%, -50%); color: var(--accent); font-weight: 700; background: var(--bg); line-height: 1; padding: 2px 0; }
-.flow-etl { margin-top: 10px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-.flow-etl .node { grid-column: 2 / span 2; background: var(--sunken); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--muted); }
+/* Data path diagram: one hue per route (live = teal, solid; ETL side route = sand, dashed), so the route never depends on colour alone. */
+.pipe { margin-top: 1.4rem; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px 20px 18px; }
+.pipe-main { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; position: relative; }
+.pipe-main::before { content: ""; position: absolute; top: 15px; inset-inline: 10%; height: 2px; background: var(--path-live); border-radius: 2px; }
+.stage { position: relative; margin: 0; min-width: 0; text-align: center; }
+.stage .k { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; margin: 0 auto 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--path-live); color: var(--fg); font-weight: 700; font-size: 14px; box-shadow: 0 0 0 4px var(--surface); }
+.stage.key .k { background: var(--path-live); color: #fff; }
+.stage b { display: block; font-size: 14.5px; }
+.stage span.d { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.75; margin-top: 4px; }
+.pipe-side { margin-top: 18px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.pipe-side .route { grid-column: 1 / span 4; border: 2px dashed var(--path-etl); border-radius: 12px; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.pipe-side .route .t { color: var(--muted); margin-inline-end: 4px; }
+.pipe-side .chip { background: var(--sunken); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--fg); white-space: nowrap; }
+.pipe-side .arr { color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--path-live); }
+.legend i.dot { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--path-live); }
+.legend i.etl { border-top: 2px dashed var(--path-etl); }
 @media (max-width: 760px) {
-  .flow, .flow-etl { grid-template-columns: minmax(0, 1fr); }
-  .flow .node:not(:last-child)::after { content: "↓"; inset-inline-end: auto; inset-inline-start: 50%; top: auto; bottom: -15px; transform: translateX(50%); }
-  .flow-etl .node { grid-column: auto; }
+  .pipe-main { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .pipe-main::before { top: 16px; bottom: 16px; inset-inline: auto; inset-inline-start: 15px; width: 2px; height: auto; }
+  .stage { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; text-align: start; }
+  .stage .k { grid-row: span 2; margin: 0; }
+  .pipe-side { grid-template-columns: minmax(0, 1fr); }
+  .pipe-side .route { grid-column: auto; }
 }
 
 .steps { counter-reset: s; list-style: none; padding: 0; margin-top: 1rem; display: grid; gap: 10px; }
@@ -116,240 +132,244 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line
   <nav class="toc" aria-label="فهرست">
     <p>فهرست</p>
     <ol>
-      <li><a href="#intro">داده‌نما چیست</a></li>
-      <li><a href="#arch">مسیر داده</a></li>
-      <li><a href="#views">پنل کاربر و پنل مدیریت</a></li>
+      <li><a href="#intro">معرفی سامانه</a></li>
+      <li><a href="#arch">جریان داده در سامانه</a></li>
+      <li><a href="#views">پنل کاربری و پنل مدیریت</a></li>
       <li><a href="#dashboards">داشبوردها و میزبانی</a></li>
-      <li><a href="#studio">استودیو و تایید انتشار</a></li>
-      <li><a href="#data">موتور داده و اتصال‌ها</a></li>
-      <li><a href="#etl">دیتاست، امنیت سطر و ETL</a></li>
-      <li><a href="#groups">گروه‌ها و بخش‌ها</a></li>
-      <li><a href="#discussion">گفت‌وگو و ناظر داده</a></li>
+      <li><a href="#studio">استودیوی هوشمند و تأیید انتشار</a></li>
+      <li><a href="#data">موتور داده و اتصال به منابع</a></li>
+      <li><a href="#etl">دیتاست، امنیت سطح سطر و ETL</a></li>
+      <li><a href="#groups">گروه‌ها و بخش‌های سازمانی</a></li>
+      <li><a href="#discussion">تعامل کاربران و ناظر داده</a></li>
       <li><a href="#access">کاربران، نقش‌ها و مجوزها</a></li>
-      <li><a href="#monitor">آمار استفاده و مانیتورینگ</a></li>
-      <li><a href="#notify">اعلان‌ها و تازه‌ها</a></li>
-      <li><a href="#calendar">تقویم شمسی و زمان</a></li>
+      <li><a href="#monitor">آمار بهره‌برداری و پایش فنی</a></li>
+      <li><a href="#notify">اعلان‌ها و اطلاع‌رسانی</a></li>
+      <li><a href="#calendar">تقویم شمسی و منطقه زمانی</a></li>
       <li><a href="#brand">هویت بصری</a></li>
       <li><a href="#security">امنیت</a></li>
       <li><a href="#builders">راهنمای سازندگان داشبورد</a></li>
-      <li><a href="#tech">فناوری‌ها</a></li>
-      <li><a href="#faq">پرسش‌های رایج</a></li>
+      <li><a href="#tech">فناوری‌های به‌کاررفته</a></li>
+      <li><a href="#faq">پرسش‌های متداول</a></li>
     </ol>
   </nav>
 
   <main>
     <header class="hero">
       <span class="eyebrow">
-        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--fg)"/><path d="M16 7 25 24H7Z" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 7v17" stroke="var(--bg)" stroke-width="2" opacity=".75"/></svg>
-        معرفی سامانه · نسخه ۱٫۰
+        <img src="img/logo.png" alt="" width="26" height="26">
+        سند معرفی سامانه · نسخه ۱٫۰
       </span>
       <h1>داده‌نما، <span>رصد هوشمند داده</span></h1>
-      <p class="lead">سامانه‌ای سازمانی برای ساخت، میزبانی و انتشار داشبورد روی داده‌های واقعی سازمان. داده مستقیم از انبار داده و پایگاه‌های داده خوانده می‌شود، داشبوردها با کمک هوش مصنوعی ساخته می‌شوند و هر کاربر فقط بخش‌ها و داده‌هایی را می‌بیند که اجازه‌اش را دارد.</p>
+      <p class="lead">داده‌نما سامانه‌ای سازمانی برای طراحی، میزبانی و انتشار داشبوردهای مدیریتی بر پایه داده‌های عملیاتی سازمان است. در این سامانه داده به‌صورت مستقیم از انبار داده و پایگاه‌های داده سازمان فراخوانی می‌شود، تهیه داشبورد با بهره‌گیری از هوش مصنوعی انجام می‌گیرد و دسترسی هر کاربر به بخش‌ها و داده‌ها مطابق مجوزهای تعریف‌شده کنترل می‌شود.</p>
       <div class="facts">
-        <div><b>۱۲</b><span>نوع اتصال پایگاه داده و API</span></div>
-        <div><b>۱۷</b><span>گام تبدیل داده در ETL</span></div>
+        <div><b>۱۲</b><span>نوع اتصال به پایگاه داده و API</span></div>
+        <div><b>۱۷</b><span>گام تبدیل داده در فرایند ETL</span></div>
         <div><b>۲۶</b><span>مجوز دسترسی</span></div>
-        <div><b>۹</b><span>نقش آماده، به‌علاوه نقش‌های دلخواه</span></div>
-        <div><b>۳</b><span>سطح گروه سازمانی</span></div>
+        <div><b>۹</b><span>نقش از پیش تعریف‌شده</span></div>
+        <div><b>۳</b><span>سطح ساختار سازمانی</span></div>
       </div>
     </header>
 
     <section id="intro">
-      <div class="sec-head"><span class="n">۱</span><h2>داده‌نما چیست</h2></div>
+      <div class="sec-head"><span class="n">۱</span><h2>معرفی سامانه</h2></div>
       <div class="prose">
-        <p>در بیشتر سازمان‌ها داده در انبار داده آماده است، اما رساندن آن به دست مدیران و کارشناسان به شکل داشبورد کند و پرهزینه است. داده‌نما این فاصله را کوتاه می‌کند: تیم‌ها داشبورد را با هوش مصنوعی به‌صورت یک صفحه HTML5 می‌سازند، سامانه آن را به داده واقعی وصل می‌کند، و پس از تایید مدیر در بخش مربوط منتشر می‌شود.</p>
-        <p>این گروه‌ها از سامانه استفاده می‌کنند:</p>
+        <p>در بسیاری از سازمان‌ها، داده‌های مورد نیاز در انبار داده فراهم است، اما ارائه آن به مدیران و کارشناسان در قالب داشبورد، فرایندی زمان‌بر و پرهزینه به شمار می‌رود. سامانه داده‌نما با هدف کوتاه‌سازی این فاصله طراحی شده است. در این سامانه، داشبوردها به‌صورت صفحات HTML5 و با بهره‌گیری از هوش مصنوعی تهیه می‌شوند، به داده‌های واقعی سازمان متصل می‌گردند و پس از تأیید مرجع ذی‌صلاح، در بخش سازمانی مربوط منتشر می‌شوند.</p>
+        <p>گروه‌های بهره‌بردار سامانه عبارت‌اند از:</p>
         <div class="grid2">
-          <div class="card"><h4>کاربران</h4><p>داشبوردهای بخش‌های خود را در منو می‌بینند، فیلتر می‌کنند و داده را به‌روز دنبال می‌کنند.</p></div>
-          <div class="card"><h4>سازندگان داشبورد</h4><p>در استودیو یا با دستیار هوش مصنوعی خود داشبورد می‌سازند، روی داده واقعی امتحان می‌کنند و برای انتشار می‌فرستند.</p></div>
-          <div class="card"><h4>مهندسان داده</h4><p>اتصال به پایگاه‌ها، دیتاست‌ها، امنیت سطر و پایپ‌لاین‌های ETL را مدیریت می‌کنند.</p></div>
-          <div class="card"><h4>ناظران داده و حکمرانی داده</h4><p>داشبوردهای بخش خود را تایید می‌کنند، یادداشت تحلیلی می‌نویسند و به نظرها و درخواست‌های کاربران رسیدگی می‌کنند.</p></div>
-          <div class="card"><h4>مدیران سامانه</h4><p>کاربران، گروه‌ها، نقش‌ها، تایید انتشار، هویت بصری، آمار استفاده و پایش فنی را در اختیار دارند.</p></div>
+          <div class="card"><h4>کاربران</h4><p>داشبوردهای بخش‌های مجاز خود را مشاهده، فیلتر و به‌طور مستمر پیگیری می‌کنند.</p></div>
+          <div class="card"><h4>سازندگان داشبورد</h4><p>داشبورد را در استودیوی هوشمند سامانه یا با دستیار هوش مصنوعی تهیه، بر روی داده واقعی آزمون و برای انتشار ارسال می‌کنند.</p></div>
+          <div class="card"><h4>کارشناسان مهندسی داده</h4><p>اتصال به پایگاه‌های داده، تعریف دیتاست‌ها، امنیت سطح سطر و فرایندهای ETL را مدیریت می‌کنند.</p></div>
+          <div class="card"><h4>ناظران داده و واحد حکمرانی داده</h4><p>انتشار داشبوردهای بخش مربوط را تأیید می‌کنند، یادداشت تحلیلی ارائه می‌دهند و به نظرات و درخواست‌های کاربران رسیدگی می‌کنند.</p></div>
+          <div class="card"><h4>مدیران سامانه</h4><p>مدیریت کاربران، ساختار سازمانی، نقش‌ها، تأیید انتشار، هویت بصری، آمار بهره‌برداری و پایش فنی سامانه را بر عهده دارند.</p></div>
         </div>
       </div>
     </section>
 
     <section id="arch">
-      <div class="sec-head"><span class="n">۲</span><h2>مسیر داده</h2></div>
-      <p class="prose">مسیر اصلی، <strong>خواندن زنده از انبار داده</strong> است؛ داده کپی نمی‌شود. در موارد خاص مدیر می‌تواند داده یا ویوهای انبار داده سازمان را با پایپ‌لاین ETL در «انبار داده سامانه» ذخیره کند تا داشبورد سریع‌تر شود یا بار انبار داده سازمان کم شود.</p>
-      <div class="flow" role="img" aria-label="منابع داده، موتور اتصال، دیتاست، داشبورد، کاربر">
-        <div class="node"><b>منابع داده</b><span>انبار داده، پایگاه‌های عملیاتی، فایل، API</span></div>
-        <div class="node key"><b>موتور اتصال</b><span>فقط‌خواندنی، تونل SSH، کش و ادغام درخواست‌ها</span></div>
-        <div class="node key"><b>دیتاست</b><span>کوئری پارامتری، امنیت سطر، تاریخ شمسی</span></div>
-        <div class="node"><b>داشبورد</b><span>صفحه HTML5 در محیط ایزوله، داده فقط از SDK</span></div>
-        <div class="node"><b>کاربر</b><span>فقط بخش‌ها و داده‌های مجاز</span></div>
-      </div>
-      <div class="flow-etl"><div class="node">مسیر جانبی: پایپ‌لاین ETL ← «انبار داده سامانه» ← دیتاست</div></div>
-      <p class="prose muted">داشبورد هیچ‌وقت مستقیم به پایگاه داده وصل نمی‌شود و هیچ درخواست شبکه‌ای از داخل آن مجاز نیست. هر داده‌ای از مسیر سامانه و با دسترسی همان کاربر عبور می‌کند.</p>
+      <div class="sec-head"><span class="n">۲</span><h2>جریان داده در سامانه</h2></div>
+      <p class="prose">مسیر اصلی تأمین داده، <strong>فراخوانی مستقیم و برخط از انبار داده سازمان</strong> است و داده‌ها در سامانه کپی نمی‌شوند. در موارد خاص، مدیر سامانه می‌تواند داده‌ها یا نماهای (Viewهای) انبار داده سازمان را از طریق فرایند ETL در «انبار داده سامانه» ذخیره کند تا سرعت بارگذاری داشبوردها افزایش یابد یا بار پردازشی انبار داده سازمان کاهش پیدا کند.</p>
+      <figure class="pipe" role="group" aria-label="نمودار جریان داده در سامانه">
+        <ol class="pipe-main">
+          <li class="stage"><span class="k">۱</span><b>منابع داده</b><span class="d">انبار داده، پایگاه‌های عملیاتی، فایل و API</span></li>
+          <li class="stage key"><span class="k">۲</span><b>موتور اتصال</b><span class="d">دسترسی فقط‌خواندنی، تونل SSH، حافظه نهان و تجمیع درخواست‌ها</span></li>
+          <li class="stage key"><span class="k">۳</span><b>دیتاست</b><span class="d">پرس‌وجوی پارامتری، امنیت سطح سطر و تاریخ شمسی</span></li>
+          <li class="stage"><span class="k">۴</span><b>داشبورد</b><span class="d">صفحه HTML5 در محیط ایزوله؛ دریافت داده صرفاً از طریق SDK</span></li>
+          <li class="stage"><span class="k">۵</span><b>کاربر</b><span class="d">دسترسی صرفاً به بخش‌ها و داده‌های مجاز</span></li>
+        </ol>
+        <div class="pipe-side"><div class="route"><span class="t">مسیر جانبی (اختیاری):</span><span class="chip">منابع داده</span><span class="arr" aria-hidden="true">←</span><span class="chip">فرایند ETL</span><span class="arr" aria-hidden="true">←</span><span class="chip">«انبار داده سامانه»</span><span class="arr" aria-hidden="true">←</span><span class="chip">دیتاست</span></div></div>
+        <figcaption class="legend"><span><i></i>مسیر اصلی: فراخوانی مستقیم و برخط</span><span><i class="etl"></i>مسیر جانبی: ذخیره‌سازی در «انبار داده سامانه»</span><span><i class="dot"></i>مراحل کنترل دسترسی و امنیت داده</span></figcaption>
+      </figure>
+      <p class="prose muted">داشبوردها در هیچ حالتی به‌طور مستقیم به پایگاه داده متصل نمی‌شوند و امکان ارسال هیچ‌گونه درخواست شبکه‌ای از درون آن‌ها وجود ندارد. تمامی داده‌ها از مسیر سامانه و با سطح دسترسی همان کاربر ارائه می‌شود.</p>
     </section>
 
     <section id="views">
-      <div class="sec-head"><span class="n">۳</span><h2>پنل کاربر و پنل مدیریت</h2></div>
+      <div class="sec-head"><span class="n">۳</span><h2>پنل کاربری و پنل مدیریت</h2></div>
       <div class="prose">
-        <p>سامانه دو نمای جدا دارد. کاربران پس از ورود به <strong>پنل کاربر</strong> می‌روند: میز کار، داشبوردهای اخیر و پربازدید، و منوی «بخش‌ها» که فقط گروه‌هایی را نشان می‌دهد که کاربر اجازه دیدنشان را دارد. مدیران پس از ورود به <strong>پنل مدیریت</strong> می‌روند و با یک دکمه در سربرگ بین دو نما جابه‌جا می‌شوند. منوی پنل مدیریت برای هر نقش فقط بخش‌های مجاز همان نقش را نشان می‌دهد.</p>
+        <p>سامانه دارای دو محیط مجزاست. کاربران پس از ورود به <strong>پنل کاربری</strong> هدایت می‌شوند که شامل میز کار، داشبوردهای اخیر و پربازدید و منوی «بخش‌ها» است. در این منو صرفاً بخش‌هایی نمایش داده می‌شود که کاربر مجاز به مشاهده آن‌هاست. مدیران سامانه پس از ورود به <strong>پنل مدیریت</strong> هدایت می‌شوند و از طریق سربرگ صفحه امکان جابه‌جایی میان دو محیط را دارند. منوی پنل مدیریت برای هر نقش، تنها بخش‌های مجاز همان نقش را نمایش می‌دهد.</p>
       </div>
       <div class="pair">
-        <figure><img src="img/user-home.jpg" alt="پنل کاربر: میز کار و منوی بخش‌ها" loading="lazy" width="1440" height="860"><figcaption>پنل کاربر: میز کار و منوی «بخش‌ها» برای یک کارشناس حسابداری</figcaption></figure>
-        <figure><img src="img/admin-home.jpg" alt="پیشخوان مدیریت" loading="lazy" width="1440" height="860"><figcaption>پیشخوان مدیریت: موارد نیازمند توجه با رنگ هشدار</figcaption></figure>
+        <figure><img src="img/user-home.jpg" alt="پنل کاربری: میز کار و منوی بخش‌ها" loading="lazy" width="1440" height="860"><figcaption>پنل کاربری: میز کار و منوی «بخش‌ها» برای کارشناس واحد حسابداری</figcaption></figure>
+        <figure><img src="img/admin-home.jpg" alt="پیشخوان مدیریت" loading="lazy" width="1440" height="860"><figcaption>پیشخوان مدیریت: موارد نیازمند اقدام با رنگ هشدار متمایز شده‌اند</figcaption></figure>
       </div>
-      <p class="prose">ناظران داده و کاربران حکمرانی داده پس از ورود به صفحه «نظرات و درخواست‌ها» می‌روند. هر کاربر در «حساب کاربری من» نام و سمت خود، گروه سازمانی، بخش‌ها و مجوزهایش، حالت نمایش، تغییر رمز، ورودهای اخیر و «خروج از دستگاه‌های دیگر» را دارد.</p>
+      <p class="prose">ناظران داده و کاربران حکمرانی داده پس از ورود به صفحه «نظرات و درخواست‌ها» هدایت می‌شوند. در صفحه «حساب کاربری من»، هر کاربر امکان مشاهده و ویرایش نام و سمت، مشاهده گروه سازمانی، بخش‌ها و مجوزها، انتخاب حالت نمایش، تغییر گذرواژه، مشاهده سوابق ورود و خروج از سایر دستگاه‌ها را در اختیار دارد.</p>
     </section>
 
     <section id="dashboards">
       <div class="sec-head"><span class="n">۴</span><h2>داشبوردها و میزبانی</h2></div>
       <div class="prose">
-        <p>هر داشبورد یک فایل <code>index.html</code> (یا یک بسته ZIP) است که با HTML5، CSS و JavaScript ساده نوشته می‌شود و در یک <strong>محیط ایزوله</strong> اجرا می‌شود. داده‌ها فقط از راه <code>Prism.data()</code> می‌رسند و داشبورد به هیچ آدرس دیگری دسترسی ندارد.</p>
+        <p>هر داشبورد شامل یک فایل <code>index.html</code> یا یک بسته فشرده ZIP است که با فناوری‌های HTML5، CSS و JavaScript تهیه می‌شود و در یک <strong>محیط ایزوله</strong> اجرا می‌گردد. داده‌ها صرفاً از طریق فراخوانی <code>Prism.data()</code> در اختیار داشبورد قرار می‌گیرد و داشبورد به هیچ نشانی دیگری دسترسی ندارد.</p>
         <ul>
-          <li><strong>Manifest</strong> داخل HTML، دیتاست‌ها، ستون‌ها و فیلترهای داشبورد را اعلام می‌کند. سامانه هنگام آپلود آن را بررسی و هشدارها را نمایش می‌دهد.</li>
-          <li><strong>اتصال داده:</strong> هر اسلات Manifest به یک دیتاست سامانه وصل می‌شود و ستون‌ها و پارامترها خودکار مقایسه می‌شوند.</li>
-          <li><strong>نسخه‌ها:</strong> هر آپلود یک نسخه تازه است؛ پیش‌نمایش و بازگشت به هر نسخه.</li>
-          <li><strong>فیلترها:</strong> انتخابی، چندانتخابی، متن، عدد، تاریخ، بازه تاریخ و سال، فصل یا ماه شمسی، با انتخابگر تقویم شمسی.</li>
-          <li>به‌روزرسانی خودکار، تمام‌صفحه و حالت نمایشگر سالن (kiosk)، حالت روشن و تیره، نشان‌کردن، اشتراک با کاربر، نقش یا گروه.</li>
-          <li>خطاهای JavaScript داشبورد خودکار به مانیتورینگ گزارش می‌شوند.</li>
+          <li><strong>شناسنامه داشبورد (Manifest):</strong> دیتاست‌ها، ستون‌ها و فیلترهای مورد نیاز داشبورد را مشخص می‌کند و هنگام بارگذاری توسط سامانه بررسی می‌شود.</li>
+          <li><strong>اتصال داده:</strong> هر جایگاه داده در شناسنامه به یکی از دیتاست‌های سامانه متصل می‌شود و تطابق ستون‌ها و پارامترها به‌صورت خودکار کنترل می‌گردد.</li>
+          <li><strong>مدیریت نسخه:</strong> هر بارگذاری یک نسخه جدید ایجاد می‌کند و امکان پیش‌نمایش و بازگشت به هر نسخه وجود دارد.</li>
+          <li><strong>فیلترها:</strong> انتخابی، چندانتخابی، متنی، عددی، تاریخ، بازه تاریخ و سال، فصل یا ماه شمسی، همراه با انتخابگر تقویم شمسی.</li>
+          <li>به‌روزرسانی خودکار، نمایش تمام‌صفحه و حالت نمایشگر عمومی، حالت روشن و تیره، نشان‌گذاری، و اشتراک‌گذاری با کاربر، نقش یا گروه سازمانی.</li>
+          <li>خطاهای اجرایی داشبورد به‌صورت خودکار در سامانه پایش ثبت می‌شود.</li>
         </ul>
       </div>
-      <figure><img src="img/dashboard.jpg" alt="داشبورد فروش نمونه" loading="lazy" width="1440" height="860"><figcaption>داشبورد نمونه فروش با فیلتر منطقه و سال، روی داده زنده</figcaption></figure>
+      <figure><img src="img/dashboard.jpg" alt="داشبورد نمونه فروش" loading="lazy" width="1440" height="860"><figcaption>داشبورد نمونه فروش با فیلتر منطقه و سال، متصل به داده برخط</figcaption></figure>
     </section>
 
     <section id="studio">
-      <div class="sec-head"><span class="n">۵</span><h2>استودیو داشبورد و تایید انتشار</h2></div>
+      <div class="sec-head"><span class="n">۵</span><h2>استودیوی هوشمند داشبورد و فرایند تأیید انتشار</h2></div>
       <div class="prose">
-        <p>استودیو جایی است که کاربرِ دارای مجوز، داشبورد را <strong>داخل خود سامانه</strong> می‌سازد:</p>
+        <p>استودیوی هوشمند داشبورد محیطی است که در آن کاربران دارای مجوز، <strong>با بهره‌گیری از هوش مصنوعی</strong> و بدون نیاز به دانش برنامه‌نویسی، داشبورد مورد نیاز خود را در داخل سامانه طراحی می‌کنند. کاربر نیاز خود را به زبان فارسی و به‌صورت متنی شرح می‌دهد؛ هوش مصنوعی با شناخت ساختار دیتاست‌های انتخاب‌شده، داشبوردی مطابق استاندارد سامانه تولید می‌کند و نتیجه بلافاصله بر روی داده واقعی قابل مشاهده است. فرایند کار به شرح زیر است:</p>
         <ol class="steps">
-          <li><span>دیتاست‌هایی را که اجازه استفاده از آن‌ها را دارد انتخاب می‌کند و می‌نویسد چه می‌خواهد ببیند.</span></li>
-          <li><span>داشبورد اولیه ساخته می‌شود و همان لحظه روی داده واقعی پیش‌نمایش می‌شود.</span></li>
-          <li><span>با درخواست‌های بعدی («نمودار مناطق را افقی کن») یا ویرایش مستقیم کد آن را کامل می‌کند. هر تغییر یک نسخه است و بازگشت‌پذیر.</span></li>
-          <li><span>«ارسال برای انتشار» را می‌زند و بخش منو را انتخاب می‌کند.</span></li>
-          <li><span>ناظر داده همان بخش یا تاییدکننده انتشار آن را روی داده واقعی بررسی می‌کند و منتشر می‌کند، یا با توضیح برای اصلاح برمی‌گرداند. هر دو طرف اعلان دریافت می‌کنند و اعضای بخش از داشبورد تازه باخبر می‌شوند.</span></li>
+          <li><span>کاربر دیتاست‌های مجاز را انتخاب و نیاز خود را به‌صورت متنی شرح می‌دهد.</span></li>
+          <li><span>هوش مصنوعی داشبورد اولیه را شامل شاخص‌ها، نمودارها و فیلترهای مناسب تولید می‌کند و داشبورد بلافاصله بر روی داده واقعی پیش‌نمایش می‌شود.</span></li>
+          <li><span>اصلاحات از طریق درخواست متنی به هوش مصنوعی (برای نمونه: «نمودار فروش مناطق به‌صورت میله‌ای افقی نمایش داده شود») یا ویرایش مستقیم کد انجام می‌گیرد. هر تغییر به‌صورت یک نسخه مستقل ثبت می‌شود و قابل بازگشت است.</span></li>
+          <li><span>کاربر درخواست انتشار را همراه با تعیین بخش منو ارسال می‌کند.</span></li>
+          <li><span>ناظر داده همان بخش یا تأییدکننده انتشار، داشبورد را بر روی داده واقعی بررسی کرده و آن را منتشر یا با ذکر توضیحات برای اصلاح بازمی‌گرداند. نتیجه به طرفین اعلام می‌شود و اعضای بخش از انتشار داشبورد جدید مطلع می‌گردند.</span></li>
         </ol>
-        <p>وقتی داشبورد منتشرشده دوباره ویرایش می‌شود، کاربران تا تایید بعدی همان <strong>نسخه تاییدشده</strong> را می‌بینند.</p>
-        <div class="note"><strong>اتصال هوش مصنوعی:</strong> تا وقتی سرویس هوش مصنوعی وصل نشده، سازنده داخلی از روی داده‌ها قالب پایه را می‌سازد. مدیر در «تنظیمات سامانه ← هوش مصنوعی» هر سرویس سازگار با OpenAI را وصل می‌کند، چه ابری و چه سرور داخلی مثل vLLM، Ollama یا LiteLLM. کلید رمزنگاری‌شده و فقط‌نوشتنی است. به‌طور پیش‌فرض فقط نام و نوع ستون‌ها به هوش مصنوعی فرستاده می‌شود و داده واقعی از سازمان خارج نمی‌شود.</div>
+        <p>در صورت ویرایش داشبوردی که پیش‌تر منتشر شده است، تا زمان تأیید نسخه جدید، کاربران همچنان <strong>نسخه تأییدشده</strong> را مشاهده می‌کنند.</p>
+        <div class="note"><strong>اتصال به سرویس هوش مصنوعی:</strong> تا زمان اتصال سرویس هوش مصنوعی، سازنده داخلی سامانه بر اساس داده‌های انتخاب‌شده، قالب پایه داشبورد را تولید می‌کند. مدیر سامانه می‌تواند از مسیر «تنظیمات سامانه ← هوش مصنوعی» هر سرویس سازگار با استاندارد OpenAI را، اعم از سرویس ابری یا سرور داخلی (مانند vLLM، Ollama یا LiteLLM)، به سامانه متصل کند. کلید دسترسی به‌صورت رمزنگاری‌شده ذخیره می‌شود و قابل مشاهده نیست. به‌طور پیش‌فرض تنها نام و نوع ستون‌ها به سرویس هوش مصنوعی ارسال می‌شود و هیچ داده واقعی از سازمان خارج نمی‌گردد.</div>
       </div>
-      <figure><img src="img/studio.jpg" alt="استودیو داشبورد" loading="lazy" width="1440" height="860"><figcaption>استودیو: پیش‌نمایش زنده، درخواست تغییر، کد، داده‌ها و تاریخچه نسخه‌ها</figcaption></figure>
+      <figure><img src="img/studio.jpg" alt="استودیوی هوشمند داشبورد" loading="lazy" width="1440" height="860"><figcaption>استودیوی هوشمند داشبورد: پیش‌نمایش برخط، درخواست تغییر، کد، داده‌ها و سابقه نسخه‌ها</figcaption></figure>
     </section>
 
     <section id="data">
-      <div class="sec-head"><span class="n">۶</span><h2>موتور داده و اتصال‌ها</h2></div>
+      <div class="sec-head"><span class="n">۶</span><h2>موتور داده و اتصال به منابع</h2></div>
       <div class="tbl"><table>
-        <thead><tr><th>خانواده</th><th>پایگاه‌ها و منابع</th></tr></thead>
+        <thead><tr><th>خانواده</th><th>پایگاه‌های داده و منابع پشتیبانی‌شده</th></tr></thead>
         <tbody>
-          <tr><td>PostgreSQL و هم‌خانواده</td><td>PostgreSQL، Amazon Redshift، CockroachDB، TimescaleDB</td></tr>
-          <tr><td>MySQL</td><td>MySQL، MariaDB</td></tr>
-          <tr><td>سازمانی</td><td>Microsoft SQL Server، Oracle (بدون نیاز به Oracle Client)</td></tr>
-          <tr><td>تحلیلی و NoSQL</td><td>ClickHouse، MongoDB</td></tr>
-          <tr><td>سبک و فایل</td><td>SQLite، فایل CSV و Excel، REST API</td></tr>
+          <tr><td>PostgreSQL و خانواده آن</td><td>PostgreSQL، Amazon Redshift، CockroachDB و TimescaleDB</td></tr>
+          <tr><td>MySQL</td><td>MySQL و MariaDB</td></tr>
+          <tr><td>پایگاه‌های سازمانی</td><td>Microsoft SQL Server و Oracle (بدون نیاز به نصب Oracle Client)</td></tr>
+          <tr><td>تحلیلی و NoSQL</td><td>ClickHouse و MongoDB</td></tr>
+          <tr><td>سبک و فایل</td><td>SQLite، فایل‌های CSV و Excel، و سرویس‌های REST</td></tr>
         </tbody>
       </table></div>
       <div class="grid2">
-        <div class="card"><h4>پایگاه داده روی سرور دیگر</h4><p>اتصال با IP یا نام سرور، یا از طریق <strong>تونل SSH</strong> وقتی درگاه پایگاه داده از بیرون بسته است.</p></div>
-        <div class="card"><h4>فقط‌خواندنی</h4><p>کوئری‌های تغییردهنده در اتصال‌های فقط‌خواندنی رد می‌شوند و مقادیر پارامترها همیشه به‌صورت امن (bind) ارسال می‌شوند.</p></div>
-        <div class="card"><h4>کارایی</h4><p>کش با زمان انقضا، ادغام درخواست‌های هم‌زمان یکسان، سقف سطر و زمان برای هر اتصال.</p></div>
-        <div class="card"><h4>سلامت</h4><p>بررسی دوره‌ای اتصال‌ها، زمان پاسخ و آمار بار هر پایگاه در مانیتورینگ فنی.</p></div>
+        <div class="card"><h4>اتصال به سرورهای دیگر</h4><p>اتصال از طریق نشانی IP یا نام سرور و در صورت بسته بودن درگاه پایگاه داده، از طریق <strong>تونل SSH</strong> امکان‌پذیر است.</p></div>
+        <div class="card"><h4>دسترسی فقط‌خواندنی</h4><p>در اتصال‌های فقط‌خواندنی، پرس‌وجوهای تغییردهنده رد می‌شوند و مقادیر پارامترها همواره به روش ایمن (Bind) ارسال می‌گردند.</p></div>
+        <div class="card"><h4>کارایی</h4><p>حافظه نهان با زمان انقضا، تجمیع درخواست‌های هم‌زمان یکسان و تعیین سقف تعداد سطر و زمان اجرا برای هر اتصال.</p></div>
+        <div class="card"><h4>پایش سلامت</h4><p>بررسی دوره‌ای اتصال‌ها، زمان پاسخ و آمار بار هر پایگاه داده در بخش پایش فنی.</p></div>
       </div>
-      <p class="muted">اطلاعات ورود پایگاه‌های داده با AES-256-GCM رمزنگاری و ذخیره می‌شود و هرگز به مرورگر نمی‌رسد.</p>
+      <p class="muted">اطلاعات احراز هویت پایگاه‌های داده با الگوریتم AES-256-GCM رمزنگاری و ذخیره می‌شود و در هیچ شرایطی به مرورگر کاربر ارسال نمی‌گردد.</p>
     </section>
 
     <section id="etl">
-      <div class="sec-head"><span class="n">۷</span><h2>دیتاست، امنیت سطر و ETL</h2></div>
+      <div class="sec-head"><span class="n">۷</span><h2>دیتاست، امنیت سطح سطر و فرایند ETL</h2></div>
       <div class="prose">
-        <p><strong>دیتاست</strong> یک کوئری روی یک اتصال است، با پارامترهای تعریف‌شده (متن، عدد، تاریخ، سال، فصل یا ماه شمسی). همین دیتاست به یک یا چند داشبورد داده می‌دهد.</p>
-        <p><strong>امنیت سطح سطر (RLS):</strong> در کوئری می‌توان از ویژگی‌های کاربر استفاده کرد؛ مثلاً با <code>{{user.region}}</code> هر کاربر فقط داده منطقه خودش را می‌بیند، حتی اگر داشبورد مشترک باشد.</p>
-        <p><strong>ETL:</strong> پایپ‌لاین داده را از اتصال، فایل، جدول یا دیتاست می‌خواند، با <span class="num">۱۷</span> گام تبدیل می‌کند و در مقصد بارگذاری می‌کند. حالت‌های بارگذاری جایگزینی، افزودن و به‌روزرسانی/درج (upsert) هستند، با بارگذاری افزایشی.</p>
-        <p class="muted">گام‌ها: انتخاب ستون، تغییر نام، حذف ستون، فیلتر، تبدیل نوع، ستون محاسباتی، گروه‌بندی و تجمیع، Join، Union، حذف تکراری، مرتب‌سازی، محدودسازی، پر کردن خالی‌ها، پاکسازی متن فارسی (ی/ک عربی و اعداد)، تبدیل تاریخ شمسی، Pivot و SQL دلخواه.</p>
-        <p>زمان‌بندی با cron یا <strong>قاعده‌های شمسی</strong> («اول هر ماه شمسی»، «آخر اسفند»، «روز ۱۵ هر ماه»)، وابستگی بین پایپ‌لاین‌ها، تلاش مجدد و لاگ کامل مرحله‌به‌مرحله.</p>
+        <p><strong>دیتاست</strong> عبارت است از یک پرس‌وجو بر روی یک اتصال، همراه با پارامترهای تعریف‌شده (متن، عدد، تاریخ، سال، فصل یا ماه شمسی). هر دیتاست می‌تواند داده یک یا چند داشبورد را تأمین کند.</p>
+        <p><strong>امنیت سطح سطر (RLS):</strong> در پرس‌وجوها می‌توان از ویژگی‌های کاربر استفاده کرد؛ برای نمونه با به‌کارگیری <code>{{user.region}}</code>، هر کاربر صرفاً داده‌های منطقه مربوط به خود را مشاهده می‌کند، حتی در داشبوردهای مشترک.</p>
+        <p><strong>فرایند ETL:</strong> پایپ‌لاین، داده را از اتصال، فایل، جدول یا دیتاست استخراج، با <span class="num">۱۷</span> گام تبدیل پردازش و در مقصد بارگذاری می‌کند. حالت‌های بارگذاری شامل جایگزینی، افزودن و به‌روزرسانی/درج (Upsert) و همچنین بارگذاری افزایشی است.</p>
+        <p class="muted">گام‌های تبدیل عبارت‌اند از: انتخاب ستون، تغییر نام، حذف ستون، فیلتر، تبدیل نوع، ستون محاسباتی، گروه‌بندی و تجمیع، اتصال (Join)، الحاق (Union)، حذف موارد تکراری، مرتب‌سازی، محدودسازی، تکمیل مقادیر خالی، پاک‌سازی متن فارسی (یکسان‌سازی «ی» و «ک» و ارقام)، تبدیل تاریخ شمسی، چرخش جدول (Pivot) و SQL دلخواه.</p>
+        <p>زمان‌بندی پایپ‌لاین‌ها با عبارت cron یا <strong>قواعد تقویم شمسی</strong> (مانند «اول هر ماه شمسی»، «آخرین روز اسفند» یا «روز پانزدهم هر ماه») انجام می‌شود و امکان تعریف وابستگی میان پایپ‌لاین‌ها، تلاش مجدد و ثبت کامل گزارش مرحله‌به‌مرحله وجود دارد.</p>
       </div>
     </section>
 
     <section id="groups">
-      <div class="sec-head"><span class="n">۸</span><h2>گروه‌ها و بخش‌ها</h2></div>
+      <div class="sec-head"><span class="n">۸</span><h2>گروه‌ها و بخش‌های سازمانی</h2></div>
       <div class="prose">
-        <p>ساختار سازمانی در قالب گروه‌ها تا <strong>سه سطح</strong> تعریف می‌شود (مثلاً «واحد مالی › حسابداری › حقوق و دستمزد»). هر کاربر عضو یک گروه است و هر داشبورد در یک گروه قرار می‌گیرد. منوی «بخش‌ها» برای هر کاربر از همین ساختار ساخته می‌شود.</p>
+        <p>ساختار سازمانی در قالب گروه‌ها و تا <strong>سه سطح</strong> تعریف می‌شود (برای نمونه: «واحد مالی › حسابداری › حقوق و دستمزد»). هر کاربر عضو یک گروه سازمانی است و هر داشبورد در یک گروه قرار می‌گیرد. منوی «بخش‌ها» برای هر کاربر بر اساس همین ساختار تشکیل می‌شود.</p>
         <ul>
-          <li>ساخت، تغییر نام، جابه‌جایی گروه همراه زیرگروه‌ها، و حذف با انتقال کاربران و داشبوردها به گروه دیگر.</li>
+          <li>ایجاد، تغییر نام و جابه‌جایی گروه‌ها همراه با زیرگروه‌ها، و حذف گروه با انتقال کاربران و داشبوردهای آن به گروه دیگر.</li>
           <li>انتقال یک یا چند داشبورد از یک گروه به گروه دیگر.</li>
-          <li><strong>دسترسی دیدن هر بخش قابل تنظیم است:</strong> بخش عمومی برای همه، یا برای گروه‌ها (همراه زیرگروه‌ها)، نقش‌ها و کاربران مشخص. هر دسترسی به زیربخش‌ها هم می‌رسد.</li>
-          <li>برای هر بخش <strong>ناظر داده</strong> تعیین می‌شود؛ ناظر بخش بالادست، ناظر زیربخش‌ها هم هست.</li>
+          <li><strong>تعیین دسترسی مشاهده برای هر بخش:</strong> بخش عمومی برای تمامی کاربران، یا برای گروه‌های مشخص (به‌همراه زیرگروه‌ها)، نقش‌ها و کاربران معین. هر دسترسی به زیربخش‌ها نیز تسری می‌یابد.</li>
+          <li>برای هر بخش، <strong>ناظر داده</strong> تعیین می‌شود؛ ناظر بخش بالادست، نظارت بر زیربخش‌های آن را نیز بر عهده دارد.</li>
         </ul>
       </div>
-      <figure><img src="img/groups.jpg" alt="مدیریت گروه‌ها و بخش‌ها" loading="lazy" width="1440" height="860"><figcaption>مدیریت گروه‌ها: ساختار درختی، مشخصات، دسترسی دیدن و داشبوردهای هر گروه</figcaption></figure>
+      <figure><img src="img/groups.jpg" alt="مدیریت گروه‌ها و بخش‌ها" loading="lazy" width="1440" height="860"><figcaption>مدیریت گروه‌ها: ساختار درختی، مشخصات، دسترسی مشاهده و داشبوردهای هر گروه</figcaption></figure>
     </section>
 
     <section id="discussion">
-      <div class="sec-head"><span class="n">۹</span><h2>گفت‌وگو، ناظر داده و حکمرانی داده</h2></div>
+      <div class="sec-head"><span class="n">۹</span><h2>تعامل کاربران، ناظر داده و حکمرانی داده</h2></div>
       <div class="prose">
-        <p>هر بخش سازمان یک یا چند <strong>ناظر داده</strong> دارد که مدیر سامانه در صفحه «گروه‌ها و بخش‌ها» تعیین می‌کند. ناظر داده بخش خود را مدیریت می‌کند: درخواست‌های انتشار داشبوردهای بخش را تایید یا رد می‌کند، روی داشبوردها یادداشت تحلیلی می‌نویسد و به نظرها و درخواست‌های کاربران بخش رسیدگی می‌کند. نقش آماده <strong>«حکمرانی داده»</strong> همین کار را برای همه بخش‌ها انجام می‌دهد.</p>
-        <p>کنار هر داشبورد دکمه «گفت‌وگو» یک پنل با سه بخش باز می‌کند:</p>
+        <p>برای هر بخش سازمانی یک یا چند <strong>ناظر داده</strong> از سوی مدیر سامانه تعیین می‌شود. ناظر داده مسئولیت مدیریت بخش مربوط را بر عهده دارد؛ از جمله تأیید یا رد درخواست‌های انتشار داشبوردهای بخش، ارائه یادداشت تحلیلی بر روی داشبوردها و رسیدگی به نظرات و درخواست‌های کاربران. نقش از پیش تعریف‌شده <strong>«حکمرانی داده»</strong> همین وظایف را برای تمامی بخش‌ها بر عهده دارد.</p>
+        <p>در کنار هر داشبورد، گزینه «گفت‌وگو» پنلی شامل سه بخش را نمایش می‌دهد:</p>
       </div>
       <div class="grid2">
-        <div class="card"><h4>تحلیل‌ها</h4><p>یادداشت‌های ناظر داده برای خوانندگان داشبورد؛ یک یادداشت را می‌توان به‌صورت نوار روی خود داشبورد نشان داد.</p></div>
-        <div class="card"><h4>نظرها</h4><p>نظر و پرسش کاربران؛ پس از تایید ناظر داده برای همه بینندگان داشبورد نمایش داده می‌شود و ناظر می‌تواند پاسخ دهد.</p></div>
-        <div class="card"><h4>به تیم داده</h4><p>پیشنهاد، گزارش مشکل داده، درخواست تغییر یا پرسش؛ خصوصی میان کاربر و تیم داده، با وضعیت «دریافت شد، نیاز به گفت‌وگو، تایید و در حال انجام، انجام شد، رد شد» و گفت‌وگوی دوطرفه.</p></div>
+        <div class="card"><h4>تحلیل‌ها</h4><p>یادداشت‌های تحلیلی ناظر داده برای بینندگان داشبورد. یکی از یادداشت‌ها را می‌توان به‌صورت نوار اطلاع‌رسانی بر روی داشبورد نمایش داد.</p></div>
+        <div class="card"><h4>نظرات</h4><p>نظرات و پرسش‌های کاربران که پس از تأیید ناظر داده برای تمامی بینندگان داشبورد نمایش داده می‌شود و ناظر امکان پاسخ‌گویی به آن را دارد.</p></div>
+        <div class="card"><h4>ارتباط با تیم حکمرانی داده</h4><p>ارسال پیشنهاد، گزارش ایراد داده، درخواست تغییر یا پرسش به‌صورت محرمانه میان کاربر و تیم حکمرانی داده، همراه با وضعیت‌های «دریافت شد»، «نیازمند بررسی و گفت‌وگو»، «تأیید و در دست اقدام»، «انجام شد» و «رد شد» و امکان گفت‌وگوی دوسویه.</p></div>
       </div>
-      <figure><img src="img/discussion.jpg" alt="پنل گفت‌وگو کنار داشبورد" loading="lazy" width="1440" height="860"><figcaption>یادداشت تحلیلی روی داشبورد و پنل گفت‌وگو</figcaption></figure>
-      <p class="prose">ناظران داده و کاربران حکمرانی داده پس از ورود مستقیم به صفحه <strong>«نظرات و درخواست‌ها»</strong> می‌روند. آنجا موارد نیازمند اقدام، درخواست‌های انتشار، همه درخواست‌ها و همه نظرها را می‌بینند. فرستنده هر تغییر وضعیت و هر پاسخ را در اعلان‌هایش دریافت می‌کند.</p>
-      <figure><img src="img/inbox.jpg" alt="صفحه نظرات و درخواست‌ها" loading="lazy" width="1440" height="860"><figcaption>صندوق رسیدگی تیم داده</figcaption></figure>
+      <figure><img src="img/discussion.jpg" alt="پنل گفت‌وگو در کنار داشبورد" loading="lazy" width="1440" height="860"><figcaption>یادداشت تحلیلی بر روی داشبورد و پنل گفت‌وگو</figcaption></figure>
+      <p class="prose">ناظران داده و کاربران حکمرانی داده پس از ورود مستقیماً به صفحه <strong>«نظرات و درخواست‌ها»</strong> هدایت می‌شوند و موارد نیازمند اقدام، درخواست‌های انتشار، کلیه درخواست‌ها و کلیه نظرات را مشاهده می‌کنند. هرگونه تغییر وضعیت یا پاسخ، از طریق اعلان به اطلاع فرستنده می‌رسد.</p>
+      <figure><img src="img/inbox.jpg" alt="صفحه نظرات و درخواست‌ها" loading="lazy" width="1440" height="860"><figcaption>کارتابل رسیدگی تیم حکمرانی داده</figcaption></figure>
     </section>
 
     <section id="access">
       <div class="sec-head"><span class="n">۱۰</span><h2>کاربران، نقش‌ها و مجوزها</h2></div>
-      <p class="prose">دسترسی در سه لایه کنترل می‌شود: <strong>نقش‌ها</strong> (چه کاری مجاز است)، <strong>دسترسی منبع</strong> (به کدام داشبورد، دیتاست یا اتصال) و <strong>امنیت سطر</strong> (کدام ردیف‌های داده). مجوزهای هر کاربر مجموع مجوزهای نقش‌های اوست.</p>
+      <p class="prose">کنترل دسترسی در سه لایه انجام می‌شود: <strong>نقش‌ها</strong> (تعیین عملیات مجاز)، <strong>دسترسی به منابع</strong> (تعیین داشبورد، دیتاست یا اتصال مجاز) و <strong>امنیت سطح سطر</strong> (تعیین سطرهای داده مجاز). مجوزهای هر کاربر برابر با مجموع مجوزهای نقش‌های اوست.</p>
       <div class="tbl"><table>
-        <thead><tr><th>نقش آماده</th><th>کاربرد</th></tr></thead>
+        <thead><tr><th>نقش از پیش تعریف‌شده</th><th>شرح وظایف</th></tr></thead>
         <tbody>
-          <tr><td>مدیر سیستم</td><td>همه مجوزها؛ همیشه کامل می‌ماند تا دسترسی مدیریتی از دست نرود</td></tr>
-          <tr><td>مدیر عملیات</td><td>تقریباً همه کارهای مدیریتی، به‌جز تعریف نقش‌ها و تنظیمات سامانه</td></tr>
-          <tr><td>مدیر کاربران و دسترسی‌ها</td><td>کاربران، گروه‌های سازمانی و دسترسی دیدن بخش‌ها</td></tr>
-          <tr><td>مهندس داده</td><td>اتصال‌ها، دیتاست‌ها و پایپ‌لاین‌ها</td></tr>
-          <tr><td>حکمرانی داده</td><td>دیدن و پیگیری نظرها، ایرادها و درخواست‌های همه داشبوردها و نوشتن یادداشت تحلیلی</td></tr>
-          <tr><td>تاییدکننده انتشار</td><td>بررسی و تایید درخواست‌های انتشار داشبورد</td></tr>
-          <tr><td>سازنده داشبورد</td><td>آپلود، اتصال داده، استودیو</td></tr>
-          <tr><td>پشتیبان فنی</td><td>مشاهده مانیتورینگ، لاگ‌ها و وضعیت اتصال‌ها، بدون تغییر</td></tr>
-          <tr><td>بیننده</td><td>فقط مشاهده داشبوردهای مجاز</td></tr>
+          <tr><td>مدیر سیستم</td><td>دارای تمامی مجوزها؛ این نقش به‌منظور جلوگیری از سلب دسترسی مدیریتی همواره کامل باقی می‌ماند.</td></tr>
+          <tr><td>مدیر عملیات</td><td>انجام عمده امور مدیریتی، به‌استثنای تعریف نقش‌ها و تنظیمات سامانه</td></tr>
+          <tr><td>مدیر کاربران و دسترسی‌ها</td><td>مدیریت کاربران، گروه‌های سازمانی و دسترسی مشاهده بخش‌ها</td></tr>
+          <tr><td>مهندس داده</td><td>مدیریت اتصال‌ها، دیتاست‌ها و پایپ‌لاین‌ها</td></tr>
+          <tr><td>حکمرانی داده</td><td>مشاهده و پیگیری نظرات، ایرادات و درخواست‌های کاربران در تمامی داشبوردها و ارائه یادداشت تحلیلی</td></tr>
+          <tr><td>تأییدکننده انتشار</td><td>بررسی و تأیید درخواست‌های انتشار داشبورد</td></tr>
+          <tr><td>سازنده داشبورد</td><td>بارگذاری داشبورد، اتصال داده و استفاده از استودیو</td></tr>
+          <tr><td>پشتیبان فنی</td><td>مشاهده پایش، گزارش‌ها و وضعیت اتصال‌ها بدون امکان تغییر</td></tr>
+          <tr><td>بیننده</td><td>صرفاً مشاهده داشبوردهای مجاز</td></tr>
         </tbody>
       </table></div>
       <div class="prose">
-        <p>مدیر می‌تواند نقش‌های تازه بسازد، نقش موجود را مبنای نقش جدید قرار دهد و مجوزها را در یک ماتریس تغییر دهد. ماتریس <span class="num">۲۶</span> مجوز در نُه دسته دارد: داشبوردها، دیتاست‌ها، اتصال‌ها، ETL، کاربران، نقش‌ها، استودیو، نظرها و حکمرانی داده، و سیستم.</p>
-        <div class="note"><strong>بدون ارتقای دسترسی:</strong> هیچ‌کس نمی‌تواند نقشی با مجوز بیشتر از مجوزهای خودش بدهد، بسازد یا ویرایش کند. کاربری که مجوز بیشتری دارد را هم نمی‌تواند تغییر دهد یا رمزش را بازنشانی کند. برای همین می‌توان با خیال راحت به چند نفر دسترسی میانی داد.</div>
+        <p>مدیر سامانه امکان ایجاد نقش‌های جدید، استفاده از نقش‌های موجود به‌عنوان مبنا و تغییر مجوزها در قالب جدول مجوزها را دارد. این جدول شامل <span class="num">۲۶</span> مجوز در نُه دسته است: داشبوردها، دیتاست‌ها، اتصال‌ها، ETL، کاربران، نقش‌ها، استودیو، نظرات و حکمرانی داده، و سیستم.</p>
+        <div class="note"><strong>جلوگیری از ارتقای غیرمجاز دسترسی:</strong> هیچ کاربری مجاز به اعطا، ایجاد یا ویرایش نقشی با مجوزهای بیش از مجوزهای خود نیست و همچنین امکان تغییر مشخصات یا بازنشانی گذرواژه کاربرانی با سطح دسترسی بالاتر را ندارد. بدین ترتیب واگذاری دسترسی‌های میانی به کارکنان با اطمینان امکان‌پذیر است.</div>
       </div>
     </section>
 
     <section id="monitor">
-      <div class="sec-head"><span class="n">۱۱</span><h2>آمار استفاده و مانیتورینگ فنی</h2></div>
+      <div class="sec-head"><span class="n">۱۱</span><h2>آمار بهره‌برداری و پایش فنی</h2></div>
       <div class="prose">
-        <p>پایش در دو بخش جداست.</p>
-        <p><strong>آمار استفاده</strong> نشان می‌دهد چه کسانی، چه زمانی و چه داشبوردهایی را می‌بینند. شامل بازدید، بازدیدکننده یکتا، کاربران فعال، نرخ استفاده و ورودها با مقایسه دوره قبل؛ روند روزانه؛ پربازدیدترین داشبوردها با زمان پاسخ داده و خطا؛ داشبوردهای بی‌بازدید و کند؛ بازدید هر بخش؛ ساعت‌ها و روزهای پربازدید و فعال‌ترین کاربران. دوره‌ها ۷، ۳۰ و ۹۰ روزه‌اند.</p>
+        <p>پایش سامانه در دو بخش مجزا انجام می‌شود.</p>
+        <p><strong>آمار بهره‌برداری</strong> نشان می‌دهد که داشبوردها در چه زمانی و توسط چه کاربرانی مشاهده می‌شوند. این بخش شامل شمار بازدیدها، بازدیدکنندگان یکتا، کاربران فعال، نرخ بهره‌برداری و ورودها در مقایسه با دوره قبل، روند روزانه، پربازدیدترین داشبوردها همراه با زمان پاسخ و خطاها، داشبوردهای بدون بازدید و کند، بازدید هر بخش، ساعات و روزهای پربازدید و فعال‌ترین کاربران است. بازه‌های زمانی گزارش ۷، ۳۰ و ۹۰ روزه است.</p>
       </div>
-      <figure><img src="img/analytics.jpg" alt="آمار استفاده" loading="lazy" width="1440" height="860"><figcaption>آمار استفاده در پنل مدیریت</figcaption></figure>
+      <figure><img src="img/analytics.jpg" alt="آمار بهره‌برداری" loading="lazy" width="1440" height="860"><figcaption>آمار بهره‌برداری در پنل مدیریت</figcaption></figure>
       <div class="prose">
-        <p><strong>مانیتورینگ فنی</strong> وضعیت پایپ‌لاین‌ها (با لاگ مرحله‌به‌مرحله و دانلود)، سلامت و بار پایگاه‌های داده، عملکرد داشبوردها، لاگ کامل کوئری‌ها و خطاها را نشان می‌دهد. هر خطایی که کاربر می‌بیند یک <strong>کد پیگیری</strong> دارد؛ با وارد کردن آن در بخش «خطاها و ردیابی»، کل مسیر آن درخواست پیدا می‌شود.</p>
+        <p><strong>پایش فنی</strong> وضعیت پایپ‌لاین‌ها (همراه با گزارش مرحله‌به‌مرحله و امکان دریافت آن)، سلامت و بار پایگاه‌های داده، عملکرد داشبوردها و گزارش کامل پرس‌وجوها و خطاها را ارائه می‌کند. برای هر خطایی که به کاربر نمایش داده می‌شود یک <strong>کد پیگیری</strong> صادر می‌گردد که با درج آن در بخش «خطاها و ردیابی»، مسیر کامل درخواست مربوط قابل بازیابی است.</p>
       </div>
-      <figure><img src="img/monitoring.jpg" alt="مانیتورینگ فنی" loading="lazy" width="1440" height="860"><figcaption>مانیتورینگ فنی: پایپ‌لاین‌ها، پایگاه‌های داده، داشبوردها، کوئری‌ها و خطاها</figcaption></figure>
+      <figure><img src="img/monitoring.jpg" alt="پایش فنی" loading="lazy" width="1440" height="860"><figcaption>پایش فنی: پایپ‌لاین‌ها، پایگاه‌های داده، داشبوردها، پرس‌وجوها و خطاها</figcaption></figure>
     </section>
 
     <section id="notify">
-      <div class="sec-head"><span class="n">۱۲</span><h2>اعلان‌ها و تازه‌های سامانه</h2></div>
+      <div class="sec-head"><span class="n">۱۲</span><h2>اعلان‌ها و اطلاع‌رسانی</h2></div>
       <div class="prose">
-        <p><strong>مرکز اعلان‌ها</strong> در سربرگ همه صفحه‌ها شمار اعلان‌های خوانده‌نشده را نشان می‌دهد. اعلان‌های تازه به‌صورت پیام کوتاه هم ظاهر می‌شوند و صفحه «اعلان‌ها» همه آن‌ها را نگه می‌دارد. اعلان‌ها برای این رویدادها فرستاده می‌شوند: داشبورد تازه در بخش کاربر، تایید یا رد نظر، پاسخ تیم داده، تغییر وضعیت درخواست، درخواست انتشار و نتیجه آن، خطای پایپ‌لاین، و اطلاعیه‌های مدیر.</p>
-        <p><strong>اخبار و اطلاعیه‌ها:</strong> مدیر خبر، به‌روزرسانی یا اطلاعیه نگهداری منتشر می‌کند و می‌تواند آن را برای همه کاربران اعلان کند. کنار فرم ورود، فید <strong>«تازه‌های سامانه»</strong> این اخبار و داشبوردهای تازه بخش‌های عمومی را نشان می‌دهد. نام داشبوردهای خصوصی هرگز در صفحه ورود نمایش داده نمی‌شود.</p>
+        <p><strong>مرکز اعلان‌ها</strong> در سربرگ تمامی صفحات، شمار اعلان‌های خوانده‌نشده را نمایش می‌دهد. اعلان‌های جدید به‌صورت پیام کوتاه نیز نمایش داده می‌شوند و صفحه «اعلان‌ها» سوابق کامل آن‌ها را نگهداری می‌کند. اعلان در موارد زیر ارسال می‌شود: انتشار داشبورد جدید در بخش کاربر، تأیید یا رد نظر، پاسخ تیم حکمرانی داده، تغییر وضعیت درخواست، ثبت و نتیجه درخواست انتشار، بروز خطا در پایپ‌لاین و اطلاعیه‌های مدیر سامانه.</p>
+        <p><strong>اخبار و اطلاعیه‌ها:</strong> مدیر سامانه امکان انتشار خبر، اطلاعیه به‌روزرسانی یا اطلاعیه نگهداری را دارد و می‌تواند آن را برای تمامی کاربران اعلان کند. در کنار فرم ورود، بخش <strong>«تازه‌های سامانه»</strong> این اخبار و داشبوردهای جدید بخش‌های عمومی را نمایش می‌دهد. عنوان داشبوردهای غیرعمومی در هیچ شرایطی در صفحه ورود نمایش داده نمی‌شود.</p>
       </div>
-      <figure><img src="img/login.jpg" alt="صفحه ورود با فید تازه‌های سامانه" loading="lazy" width="1440" height="860"><figcaption>صفحه ورود با فید «تازه‌های سامانه»</figcaption></figure>
+      <figure><img src="img/login.jpg" alt="صفحه ورود سامانه" loading="lazy" width="1440" height="860"><figcaption>صفحه ورود سامانه همراه با بخش «تازه‌های سامانه»</figcaption></figure>
     </section>
 
     <section id="calendar">
       <div class="sec-head"><span class="n">۱۳</span><h2>تقویم شمسی و منطقه زمانی</h2></div>
       <div class="prose">
-        <p>اصل طراحی: <strong>رابط شمسی، داده میلادی</strong>. همه انتخابگرهای تاریخ شمسی‌اند و بازه‌های آماده دارند (امروز، ۷ و ۳۰ روز گذشته، این ماه، ماه گذشته، این فصل، فصل گذشته، امسال، سال گذشته). مقدار ارسالی به پایگاه داده تاریخ میلادی ISO است، پس کوئری‌های انبار داده تغییر نمی‌کنند.</p>
-        <p>پارامتر «سال، فصل یا ماه شمسی» در دیتاست سه تاریخ میلادی می‌سازد:</p>
+        <p>اصل طراحی سامانه <strong>نمایش شمسی و ذخیره‌سازی میلادی</strong> است. تمامی انتخابگرهای تاریخ بر پایه تقویم شمسی و همراه با بازه‌های آماده (امروز، ۷ و ۳۰ روز گذشته، ماه جاری، ماه گذشته، فصل جاری، فصل گذشته، سال جاری و سال گذشته) طراحی شده‌اند. مقدار ارسالی به پایگاه داده، تاریخ میلادی در قالب استاندارد ISO است؛ بنابراین نیازی به تغییر پرس‌وجوهای انبار داده وجود ندارد.</p>
+        <p>پارامترهای «سال، فصل یا ماه شمسی» در دیتاست، سه تاریخ میلادی متناظر را تولید می‌کنند:</p>
         <pre><code>WHERE order_date &gt;= {{period.from}} AND order_date &lt; {{period.end}}</code></pre>
-        <p><strong>منطقه زمانی</strong> به‌طور پیش‌فرض همان ساعت سرور است و مدیر می‌تواند آن را در تنظیمات تغییر دهد. زمان‌بندی پایپ‌لاین‌ها، «امروز» در دوره‌های شمسی، مرز روزها در آمار و نمایش ساعت‌ها در پنل از آن پیروی می‌کنند.</p>
+        <p><strong>منطقه زمانی</strong> سامانه به‌طور پیش‌فرض با منطقه زمانی سرور یکسان است و از طریق تنظیمات قابل تغییر است. زمان‌بندی پایپ‌لاین‌ها، تعیین «امروز» در دوره‌های شمسی، مرز روزها در آمار و نمایش ساعات در پنل بر اساس آن انجام می‌شود.</p>
       </div>
     </section>
 
     <section id="brand">
       <div class="sec-head"><span class="n">۱۴</span><h2>هویت بصری</h2></div>
       <div class="prose">
-        <p>از «تنظیمات سامانه» قابل تغییرند: نام و زیرعنوان سامانه، لوگو (PNG، JPG، WebP یا SVG؛ در منو، صفحه ورود و آیکون مرورگر)، عنوان و متن صفحه ورود، راه ارتباط با پشتیبانی، حالت پیش‌فرض تیره یا روشن، و رنگ سامانه از میان هشت رنگ که هرکدام برای حالت تیره و روشن جداگانه تنظیم شده‌اند:</p>
+        <p>موارد زیر از طریق «تنظیمات سامانه» قابل تغییر است: نام و زیرعنوان سامانه، نشان (لوگو) سازمان در قالب‌های PNG، JPG، WebP یا SVG که در منو، صفحه ورود و نماد مرورگر نمایش داده می‌شود، کلیه متون صفحه ورود، راه ارتباط با پشتیبانی، حالت پیش‌فرض روشن یا تیره، و رنگ سامانه از میان نُه طیف رنگی که برای هر دو حالت روشن و تیره به‌طور جداگانه تنظیم شده‌اند:</p>
         <div class="swatches" aria-label="رنگ‌های سامانه">
+          <span class="sw"><i style="--a:#6BD2C4;--b:#0F8B83"></i>فیروزه و شن (پیش‌فرض)</span>
           <span class="sw"><i style="--a:#F5A524;--b:#C2410C"></i>کهربا</span>
           <span class="sw"><i style="--a:#2DD4BF;--b:#0F766E"></i>فیروزه</span>
           <span class="sw"><i style="--a:#60A5FA;--b:#1D4ED8"></i>لاجورد</span>
@@ -359,43 +379,43 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line
           <span class="sw"><i style="--a:#FACC15;--b:#A16207"></i>زعفران</span>
           <span class="sw"><i style="--a:#F9A8D4;--b:#BE185D"></i>گل‌بهی</span>
         </div>
-        <p>رنگ انتخابی به داشبوردها هم می‌رسد (<code>var(--prism-accent)</code>) تا داشبوردها با سامانه هماهنگ باشند.</p>
+        <p>رنگ منتخب به داشبوردها نیز منتقل می‌شود (<code>var(--prism-accent)</code>) تا ظاهر داشبوردها با سامانه هماهنگ باشد.</p>
       </div>
-      <figure><img src="img/settings.jpg" alt="تنظیمات هویت بصری" loading="lazy" width="1440" height="860"><figcaption>تنظیمات سامانه با پیش‌نمایش زنده</figcaption></figure>
+      <figure><img src="img/settings.jpg" alt="تنظیمات هویت بصری" loading="lazy" width="1440" height="860"><figcaption>تنظیمات سامانه همراه با پیش‌نمایش برخط</figcaption></figure>
     </section>
 
     <section id="security">
       <div class="sec-head"><span class="n">۱۵</span><h2>امنیت</h2></div>
       <div class="grid2">
-        <div class="card"><h4>احراز هویت</h4><ul><li>رمز با bcrypt، سیاست طول رمز</li><li>قفل خودکار پس از تلاش‌های ناموفق</li><li>نشست httpOnly با محافظت CSRF</li><li>ابطال نشست‌ها با تغییر رمز</li></ul></div>
-        <div class="card"><h4>داشبوردهای آپلودی</h4><ul><li>اجرا در iframe ایزوله با CSP سخت‌گیرانه</li><li>بدون دسترسی شبکه، کوکی یا صفحه اصلی</li><li>بررسی محتوای فایل‌ها هنگام آپلود</li></ul></div>
-        <div class="card"><h4>داده</h4><ul><li>کوئری‌های پارامتری (bind)، محافظ فقط‌خواندنی</li><li>رمزنگاری اطلاعات اتصال</li><li>امنیت سطح سطر برای هر کاربر</li></ul></div>
-        <div class="card"><h4>ردیابی</h4><ul><li>گزارش کامل رویدادها با IP و جزئیات</li><li>کد پیگیری برای هر خطا</li><li>جلوگیری از ارتقای دسترسی</li></ul></div>
+        <div class="card"><h4>احراز هویت</h4><ul><li>ذخیره گذرواژه با الگوریتم bcrypt و اعمال سیاست طول گذرواژه</li><li>قفل خودکار حساب پس از تلاش‌های ناموفق</li><li>نشست امن (httpOnly) با محافظت در برابر حملات CSRF</li><li>ابطال نشست‌ها پس از تغییر گذرواژه</li></ul></div>
+        <div class="card"><h4>داشبوردهای بارگذاری‌شده</h4><ul><li>اجرا در قاب ایزوله با سیاست امنیت محتوای سخت‌گیرانه</li><li>عدم دسترسی به شبکه، کوکی‌ها یا صفحه اصلی</li><li>بررسی محتوای فایل‌ها هنگام بارگذاری</li></ul></div>
+        <div class="card"><h4>داده</h4><ul><li>پرس‌وجوهای پارامتری و محافظ دسترسی فقط‌خواندنی</li><li>رمزنگاری اطلاعات اتصال</li><li>امنیت سطح سطر برای هر کاربر</li></ul></div>
+        <div class="card"><h4>ردیابی</h4><ul><li>ثبت کامل رویدادها همراه با نشانی IP و جزئیات</li><li>صدور کد پیگیری برای هر خطا</li><li>جلوگیری از ارتقای غیرمجاز دسترسی</li></ul></div>
       </div>
     </section>
 
     <section id="builders">
       <div class="sec-head"><span class="n">۱۶</span><h2>راهنمای سازندگان داشبورد</h2></div>
       <div class="prose">
-        <p>سازندگان دو راه دارند: ساخت در <strong>استودیو</strong>، یا ساخت با دستیار هوش مصنوعی خودشان و <strong>آپلود</strong>. برای راه دوم، «بسته هوش مصنوعی سازندگان» از صفحه «راهنمای ساخت داشبورد» دانلود می‌شود و همه چیزهایی را دارد که دستیار برای ساخت داشبورد مطابق استاندارد لازم دارد:</p>
+        <p>سازندگان داشبورد دو روش در اختیار دارند: تهیه داشبورد در <strong>استودیوی هوشمند سامانه</strong>، یا تهیه آن با دستیار هوش مصنوعی خود و <strong>بارگذاری</strong> در سامانه. برای روش دوم، «بسته هوش مصنوعی سازندگان» از صفحه «راهنمای ساخت داشبورد» قابل دریافت است و تمامی مستندات لازم برای تهیه داشبورد مطابق استاندارد سامانه را در بر دارد:</p>
       </div>
       <div class="tbl"><table>
         <thead><tr><th>فایل</th><th>کاربرد</th></tr></thead>
         <tbody>
-          <tr><td><code>AI-INSTRUCTIONS.md</code></td><td>یک فایل کامل برای دستیارهای گفت‌وگومحور؛ آپلود یا در ابتدای گفت‌وگو چسبانده می‌شود</td></tr>
-          <tr><td><code>AGENTS.md</code>، <code>.cursorrules</code>، <code>.github/copilot-instructions.md</code> و هم‌خانواده‌ها</td><td>دستورالعمل که ابزارهای برنامه‌نویسی رایج خودکار می‌خوانند</td></tr>
-          <tr><td><code>STANDARD-FA.md</code></td><td>استاندارد کامل به فارسی: راهنما، Manifest، SDK و چک‌لیست</td></tr>
-          <tr><td><code>manifest.schema.json</code></td><td>اسکیمای JSON برای بررسی خودکار Manifest</td></tr>
-          <tr><td><code>example/</code></td><td>داشبورد نمونه کامل</td></tr>
-          <tr><td><code>preview.mjs</code> و <code>vendor/</code></td><td>پیش‌نمایش محلی با داده نمونه؛ فقط Node.js لازم است</td></tr>
+          <tr><td><code>AI-INSTRUCTIONS.md</code></td><td>دستورالعمل جامع برای دستیارهای گفت‌وگومحور؛ به‌صورت فایل پیوست یا در ابتدای گفت‌وگو ارائه می‌شود.</td></tr>
+          <tr><td><code>AGENTS.md</code>، <code>.cursorrules</code>، <code>.github/copilot-instructions.md</code> و موارد مشابه</td><td>دستورالعمل‌هایی که ابزارهای برنامه‌نویسی رایج به‌صورت خودکار می‌خوانند</td></tr>
+          <tr><td><code>STANDARD-FA.md</code></td><td>استاندارد کامل به زبان فارسی شامل راهنما، شناسنامه داشبورد، SDK و فهرست کنترل</td></tr>
+          <tr><td><code>manifest.schema.json</code></td><td>طرح‌واره JSON برای اعتبارسنجی خودکار شناسنامه داشبورد</td></tr>
+          <tr><td><code>example/</code></td><td>نمونه کامل یک داشبورد</td></tr>
+          <tr><td><code>preview.mjs</code> و <code>vendor/</code></td><td>پیش‌نمایش محلی با داده نمونه؛ تنها نیازمند Node.js</td></tr>
         </tbody>
       </table></div>
-      <h3>استاندارد در یک نگاه</h3>
+      <h3>خلاصه استاندارد</h3>
       <div class="grid2">
-        <div class="card"><h4>ساختار</h4><ul><li>یک فایل <code>index.html</code>، HTML5 و JavaScript ساده</li><li><code>&lt;html lang="fa" dir="rtl"&gt;</code> و فونت وزیرمتن</li><li>کتابخانه‌ها فقط از <code>/vendor/</code>؛ بدون CDN</li></ul></div>
-        <div class="card"><h4>داده</h4><ul><li>فقط <code>Prism.data('key')</code>؛ بدون fetch</li><li>Manifest با دیتاست‌ها، ستون‌ها و نمونه داده</li><li>کلیدها و ستون‌ها لاتین و snake_case</li></ul></div>
-        <div class="card"><h4>رفتار</h4><ul><li>بارگذاری دوباره با تغییر فیلتر، به‌روزرسانی و تم</li><li>اسکلت هنگام بارگذاری و پیام خطای فارسی</li><li>واکنش‌گرا از ۳۶۰ پیکسل</li></ul></div>
-        <div class="card"><h4>نمایش</h4><ul><li>اعداد و تاریخ‌ها با <code>Prism.format</code>، شمسی</li><li>حالت روشن و تیره</li><li>رنگ شاخص سازمان با <code>Prism.accent()</code></li></ul></div>
+        <div class="card"><h4>ساختار</h4><ul><li>یک فایل <code>index.html</code> با HTML5 و JavaScript استاندارد</li><li><code>&lt;html lang="fa" dir="rtl"&gt;</code> و قلم وزیرمتن</li><li>بارگذاری کتابخانه‌ها صرفاً از مسیر <code>/vendor/</code> و بدون استفاده از CDN</li></ul></div>
+        <div class="card"><h4>داده</h4><ul><li>دریافت داده صرفاً با <code>Prism.data('key')</code> و بدون استفاده از fetch</li><li>شناسنامه داشبورد شامل دیتاست‌ها، ستون‌ها و داده نمونه</li><li>کلیدها و ستون‌ها با حروف لاتین و به شیوه snake_case</li></ul></div>
+        <div class="card"><h4>رفتار</h4><ul><li>بارگذاری مجدد داده با تغییر فیلتر، به‌روزرسانی و تغییر حالت نمایش</li><li>نمایش وضعیت بارگذاری و پیام خطای فارسی</li><li>سازگاری با صفحه‌نمایش‌ها از عرض ۳۶۰ پیکسل</li></ul></div>
+        <div class="card"><h4>نمایش</h4><ul><li>نمایش اعداد و تاریخ‌ها با <code>Prism.format</code> و بر پایه تقویم شمسی</li><li>پشتیبانی از حالت روشن و تیره</li><li>استفاده از رنگ شاخص سازمان با <code>Prism.accent()</code></li></ul></div>
       </div>
       <pre><code>&lt;script src="/vendor/prism-sdk.js"&gt;&lt;/script&gt;
 &lt;script type="application/prism-manifest"&gt;
@@ -410,36 +430,36 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line
     </section>
 
     <section id="tech">
-      <div class="sec-head"><span class="n">۱۷</span><h2>فناوری‌های به‌کار رفته</h2></div>
-      <p class="prose">همه اجزا متن‌باز و بدون وابستگی به سرویس ابری‌اند و سامانه در شبکه داخلی و بدون اینترنت کار می‌کند.</p>
+      <div class="sec-head"><span class="n">۱۷</span><h2>فناوری‌های به‌کاررفته</h2></div>
+      <p class="prose">تمامی اجزای سامانه متن‌باز و مستقل از سرویس‌های ابری است و سامانه در شبکه داخلی و بدون نیاز به اتصال به اینترنت قابل بهره‌برداری است.</p>
       <div class="tbl"><table>
         <thead><tr><th>لایه</th><th>فناوری</th></tr></thead>
         <tbody>
-          <tr><td>سرور</td><td>Node.js 22، Express 5، node-cron، Helmet، Multer</td></tr>
-          <tr><td>پایگاه داده سامانه</td><td>SQLite (پایگاه داخلی Node.js) برای تنظیمات و لاگ‌ها؛ «انبار داده سامانه» برای خروجی ETL</td></tr>
-          <tr><td>رابط کاربری</td><td>React 18، Vite 6، Tailwind CSS 4، React Router، کامپوننت‌های VibeFarsi، آیکون‌های Lucide</td></tr>
-          <tr><td>نمودار و قلم</td><td>Apache ECharts 5، قلم وزیرمتن</td></tr>
-          <tr><td>تقویم</td><td>jalaali-js و تقویم پارسی Intl</td></tr>
-          <tr><td>اتصال‌گرها</td><td>pg، mysql2، mssql (Tedious)، node-oracledb (حالت Thin)، MongoDB Driver، ClickHouse HTTP، ssh2</td></tr>
-          <tr><td>امنیت</td><td>bcrypt، JWT، AES-256-GCM، CSP و iframe ایزوله</td></tr>
-          <tr><td>فایل و بسته</td><td>fflate (ZIP)، ExcelJS، csv-parse</td></tr>
-          <tr><td>استقرار</td><td>Docker (چندمرحله‌ای، node:22-bookworm-slim)، Docker Compose، بررسی سلامت</td></tr>
-          <tr><td>کیفیت</td><td>آزمون‌های خودکار موتور داده و API با node:test، آزمون رابط با Playwright</td></tr>
+          <tr><td>سرور</td><td>Node.js 22، Express 5، node-cron، Helmet و Multer</td></tr>
+          <tr><td>پایگاه داده سامانه</td><td>SQLite (پایگاه داده داخلی Node.js) برای تنظیمات و گزارش‌ها؛ «انبار داده سامانه» برای خروجی فرایند ETL</td></tr>
+          <tr><td>رابط کاربری</td><td>React 18، Vite 6، Tailwind CSS 4، React Router، مؤلفه‌های VibeFarsi و نمادهای Lucide</td></tr>
+          <tr><td>نمودار و قلم</td><td>Apache ECharts 5 و قلم وزیرمتن</td></tr>
+          <tr><td>تقویم</td><td>jalaali-js و تقویم پارسی استاندارد Intl</td></tr>
+          <tr><td>اتصال‌دهنده‌ها</td><td>pg، mysql2، mssql (Tedious)، node-oracledb (حالت Thin)، MongoDB Driver، ClickHouse HTTP و ssh2</td></tr>
+          <tr><td>امنیت</td><td>bcrypt، JWT، AES-256-GCM، سیاست امنیت محتوا (CSP) و قاب ایزوله</td></tr>
+          <tr><td>فایل و بسته</td><td>fflate (ZIP)، ExcelJS و csv-parse</td></tr>
+          <tr><td>استقرار</td><td>Docker (ساخت چندمرحله‌ای بر پایه node:22-bookworm-slim)، Docker Compose و بررسی سلامت</td></tr>
+          <tr><td>تضمین کیفیت</td><td>آزمون‌های خودکار موتور داده و API با node:test و آزمون رابط کاربری با Playwright</td></tr>
         </tbody>
       </table></div>
-      <p class="muted">راهنمای نصب، الزامات سخت‌افزاری و شبکه، پشتیبان‌گیری و به‌روزرسانی در سند جداگانه «راهنمای نصب داده‌نما» آمده است.</p>
+      <p class="muted">راهنمای نصب، الزامات سخت‌افزاری و شبکه، پشتیبان‌گیری و به‌روزرسانی در سند جداگانه «راهنمای نصب داده‌نما» ارائه شده است.</p>
     </section>
 
     <section id="faq">
-      <div class="sec-head"><span class="n">۱۸</span><h2>پرسش‌های رایج</h2></div>
-      <details><summary>آیا داده‌های انبار داده در سامانه کپی می‌شود؟</summary><p>خیر. مسیر اصلی خواندن زنده است و فقط نتیجه کوئری‌ها برای مدت کوتاه کش می‌شود. کپی فقط وقتی انجام می‌شود که مدیر عمداً پایپ‌لاین ETL بسازد.</p></details>
-      <details><summary>اگر کاربری لینک داشبوردی را که اجازه ندارد داشته باشد چه می‌شود؟</summary><p>دسترسی در سرور بررسی می‌شود، نه در منو. بدون مجوز نه داشبورد باز می‌شود و نه داده‌ای می‌رسد.</p></details>
-      <details><summary>آیا برای استودیو حتماً هوش مصنوعی لازم است؟</summary><p>خیر. بدون آن، سازنده داخلی قالب پایه را از روی داده‌ها می‌سازد و کد قابل ویرایش است. با اتصال هوش مصنوعی، درخواست‌های متنی هم اجرا می‌شوند.</p></details>
-      <details><summary>آیا داده واقعی به سرویس هوش مصنوعی فرستاده می‌شود؟</summary><p>به‌طور پیش‌فرض خیر؛ فقط نام و نوع ستون‌ها. ارسال چند سطر نمونه با یک کلید در تنظیمات قابل فعال‌سازی است. با یک سرور هوش مصنوعی داخلی هیچ داده‌ای از سازمان خارج نمی‌شود.</p></details>
-      <details><summary>چند مدیر با سطح‌های مختلف می‌توان داشت؟</summary><p>هر تعداد. نقش‌های آماده مانند «مدیر عملیات» و «مدیر کاربران و دسترسی‌ها» دسترسی میانی می‌دهند و نقش‌های تازه هم ساخته می‌شوند. هیچ‌کس نمی‌تواند بیشتر از مجوزهای خودش به دیگری بدهد.</p></details>
-      <details><summary>اگر کاربر خطایی ببیند، چطور پیگیری می‌شود؟</summary><p>پیام خطا یک «کد پیگیری» دارد. پشتیبان آن را در «مانیتورینگ فنی ← خطاها و ردیابی» وارد می‌کند و درخواست، کوئری‌ها و خطای سرور مربوط را می‌بیند.</p></details>
+      <div class="sec-head"><span class="n">۱۸</span><h2>پرسش‌های متداول</h2></div>
+      <details><summary>آیا داده‌های انبار داده در سامانه کپی می‌شود؟</summary><p>خیر. مسیر اصلی، فراخوانی برخط است و تنها نتیجه پرس‌وجوها برای مدت کوتاهی در حافظه نهان نگهداری می‌شود. کپی داده صرفاً در صورتی انجام می‌شود که مدیر سامانه آگاهانه پایپ‌لاین ETL تعریف کند.</p></details>
+      <details><summary>در صورتی که کاربر نشانی داشبوردی را در اختیار داشته باشد که مجوز مشاهده آن را ندارد، چه اتفاقی رخ می‌دهد؟</summary><p>دسترسی در سمت سرور بررسی می‌شود و به منو وابسته نیست. در صورت نبود مجوز، نه داشبورد نمایش داده می‌شود و نه داده‌ای ارسال می‌گردد.</p></details>
+      <details><summary>آیا استفاده از استودیو مستلزم اتصال به سرویس هوش مصنوعی است؟</summary><p>خیر. در صورت عدم اتصال، سازنده داخلی سامانه قالب پایه را بر اساس داده‌ها تولید می‌کند و کد آن قابل ویرایش است. با اتصال سرویس هوش مصنوعی، درخواست‌های متنی نیز اجرا می‌شوند.</p></details>
+      <details><summary>آیا داده‌های واقعی به سرویس هوش مصنوعی ارسال می‌شود؟</summary><p>به‌طور پیش‌فرض خیر؛ تنها نام و نوع ستون‌ها ارسال می‌شود. ارسال چند سطر نمونه از طریق تنظیمات قابل فعال‌سازی است. در صورت استفاده از سرور هوش مصنوعی داخلی، هیچ داده‌ای از سازمان خارج نمی‌شود.</p></details>
+      <details><summary>امکان تعریف چند مدیر با سطوح دسترسی متفاوت وجود دارد؟</summary><p>بله، بدون محدودیت تعداد. نقش‌های از پیش تعریف‌شده‌ای نظیر «مدیر عملیات» و «مدیر کاربران و دسترسی‌ها» دسترسی میانی فراهم می‌کنند و امکان تعریف نقش‌های جدید نیز وجود دارد. هیچ کاربری نمی‌تواند مجوزی بیش از مجوزهای خود به دیگران اعطا کند.</p></details>
+      <details><summary>پیگیری خطاهایی که کاربران مشاهده می‌کنند چگونه انجام می‌شود؟</summary><p>هر پیام خطا دارای «کد پیگیری» است. کارشناس پشتیبانی با درج این کد در بخش «پایش فنی ← خطاها و ردیابی»، درخواست، پرس‌وجوها و خطای سرور مربوط را مشاهده می‌کند.</p></details>
     </section>
 
-    <footer>داده‌نما · رصد هوشمند داده · سند معرفی و قابلیت‌ها، نسخه ۱٫۰</footer>
+    <footer>داده‌نما · رصد هوشمند داده · سند معرفی و قابلیت‌های سامانه، نسخه ۱٫۰</footer>
   </main>
 </div>
