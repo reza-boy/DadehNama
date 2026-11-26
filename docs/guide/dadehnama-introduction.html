@@ -402,7 +402,9 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line
   .card, figure, .tbl, pre, details, .note, .facts, .pipe, .steps li, tr, .sw, .kpi { break-inside: avoid; page-break-inside: avoid; }
   h2, h3, .sec-head { break-after: avoid; page-break-after: avoid; }
   .grid2, .pair { display: block !important; }
-  .grid2 > .card, .pair > figure { display: block; margin: 0 0 10px; }
+  /* inline-block boxes are atomic in every print engine (Chrome, Edge, Firefox, Safari): they move whole to the next page */
+  .card, figure, .note, details, .pipe, .facts, .tbl, pre { display: inline-block !important; width: 100%; vertical-align: top; }
+  .grid2 > .card, .pair > figure { margin: 0 0 10px; }
   .pipe-main { break-inside: avoid; }
   section { padding-top: 1.4rem; }
   details { display: block; } details > *:not(summary) { display: block !important; }
