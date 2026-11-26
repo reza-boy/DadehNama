@@ -8,7 +8,7 @@ import { one, all, run, tx } from '../store.js';
 import { badRequest, forbidden, notFound, parseJSON } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { requirePerm, can } from '../auth/session.js';
-import { groupIndex, ancestry, canViewGroup, groupRef, descendants } from '../lib/groups.js';
+import { groupIndex, ancestry, canViewGroup, groupRef, descendants, announceDashboard, isSteward } from '../lib/groups.js';
 import { accessEntries, setAccessEntries } from '../auth/access.js';
 import { loadDataset, executeDataset } from '../datasets/service.js';
 import { processUpload, writeBundle, versionDir } from '../hosting/upload.js';
@@ -35,7 +35,7 @@ export function dashboardAccess(user, d) {
     if (match && (e.level === 'edit' || !level)) level = e.level;
   }
   if (level === 'edit') return 'edit';
-  if (d.review_state === 'pending' && can(user, 'dashboards.approve')) return 'review';
+  if (d.review_state === 'pending' && (can(user, 'dashboards.approve') || isSteward(user, d.group_id))) return 'review';
   if (d.status !== 'published') return null;
   if (level === 'view' || d.visibility === 'organization') return 'view';
   // filed in a group the user may see (rules inherit down the group tree)
@@ -256,6 +256,7 @@ dashboards.post('/:id/publish', requirePerm('dashboards.publish'), (req, res) =>
   if (problems.length) throw badRequest(`قبل از انتشار همه دیتاست‌ها را متصل کنید: ${problems.map((p) => p.label).join('، ')}`);
   run("UPDATE dashboards SET status = 'published', published_version = current_version, review_state = NULL, published_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", d.id);
   audit(req, 'dashboard.published', 'dashboard', d.id, { version: d.current_version });
+  if (d.status !== 'published') announceDashboard(loadDashboard(d.id));
   res.json({ dashboard: serialize(loadDashboard(d.id), req.user, { detail: true }) });
 });
 

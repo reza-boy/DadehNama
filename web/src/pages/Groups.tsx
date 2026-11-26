@@ -101,9 +101,9 @@ function Detail({ g, all, maxDepth, onChanged, onDeleted, onAddChild }: { g: G; 
       </SectionCard>
 
       {(
-        <SectionCard title="دسترسی بخش و مسئولان داده" description="هر دسترسی به زیربخش‌ها هم می‌رسد. انتخاب یک گروه یعنی اعضای آن گروه و همه زیرگروه‌هایش. تغییرات با دکمه «ذخیره» بالا اعمال می‌شود.">
-          <AccessEditor value={access} onChange={setAccess} levelLabels={{ view: 'مشاهده', edit: 'مسئول داده' }} emptyHint="هیچ‌کس جز مدیران — حداقل گروه خود این بخش را اضافه کنید." />
-          <p className="mt-3 text-xs leading-6 text-muted-foreground">«مسئول داده» نظرهای کاربران روی داشبوردهای این بخش را تایید می‌کند، به درخواست‌ها پاسخ می‌دهد و یادداشت تحلیلی می‌نویسد.</p>
+        <SectionCard title="دسترسی بخش و ناظران داده" description="هر دسترسی به زیربخش‌ها هم می‌رسد. انتخاب یک گروه یعنی اعضای آن گروه و همه زیرگروه‌هایش. تغییرات با دکمه «ذخیره» بالا اعمال می‌شود.">
+          <AccessEditor value={access} onChange={setAccess} levelLabels={{ view: 'مشاهده', edit: 'ناظر داده' }} emptyHint="هیچ‌کس جز مدیران — حداقل گروه خود این بخش را اضافه کنید." />
+          <p className="mt-3 text-xs leading-6 text-muted-foreground">«ناظر داده» نظرهای کاربران روی داشبوردهای این بخش را تایید می‌کند، به درخواست‌ها پاسخ می‌دهد و یادداشت تحلیلی می‌نویسد.</p>
         </SectionCard>
       )}
 

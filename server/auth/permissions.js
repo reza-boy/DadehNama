@@ -8,7 +8,7 @@ export const PERMISSION_GROUPS = [
   { key: 'etl', perms: ['etl.view', 'etl.manage', 'etl.run'] },
   { key: 'users', perms: ['users.view', 'users.manage', 'groups.manage'] },
   { key: 'roles', perms: ['roles.view', 'roles.manage'] },
-  { key: 'system', perms: ['monitoring.view', 'audit.view', 'settings.manage'] },
+  { key: 'system', perms: ['monitoring.view', 'audit.view', 'settings.manage', 'news.manage'] },
 ];
 export const ALL_PERMISSIONS = PERMISSION_GROUPS.flatMap((g) => g.perms);
 
@@ -33,6 +33,10 @@ export const DEFAULT_ROLES = [
   {
     name: 'تاییدکننده انتشار', key: 'approver', description: 'بررسی و تایید درخواست‌های انتشار داشبورد',
     permissions: ['dashboards.view', 'dashboards.approve', 'dashboards.publish', 'datasets.view', 'studio.use'],
+  },
+  {
+    name: 'حکمرانی داده', key: 'data_governance', description: 'دیدن و پیگیری نظرها، ایرادها و درخواست‌های کاربران روی داشبوردها و نوشتن یادداشت تحلیلی',
+    permissions: ['dashboards.view', 'datasets.view', 'feedback.manage'],
   },
   {
     name: 'پشتیبان فنی', key: 'support', description: 'مشاهده مانیتورینگ، لاگ‌ها و وضعیت اتصال‌ها و پایپ‌لاین‌ها (بدون تغییر)',

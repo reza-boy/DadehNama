@@ -2,11 +2,12 @@ import * as React from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, LayoutGrid, Database, Table2, Workflow, Users, ShieldCheck, ScrollText, Settings, BookOpen,
-  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity, Sparkles, FolderTree, Gauge, ClipboardCheck, Shield, BarChart3, MessagesSquare,
+  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity, Sparkles, FolderTree, Gauge, ClipboardCheck, Shield, BarChart3, MessagesSquare, Megaphone,
 } from 'lucide-react';
 import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu } from '@/components/ui/dropdown-menu';
+import { useToast } from '@/components/ui/toast';
 import { BrandMark } from './brand';
 import { GroupMenu } from './group-menu';
 import { cn, fa } from '@/lib/utils';
@@ -55,6 +56,7 @@ const ADMIN_NAV: NavSection[] = [
     { to: '/admin/audit', label: 'گزارش رویدادها', icon: ScrollText, perms: ['audit.view'] },
   ] },
   { title: 'سامانه', items: [
+    { to: '/admin/news', label: 'اخبار و اطلاعیه‌ها', icon: Megaphone, perms: ['news.manage'] },
     { to: '/admin/settings', label: 'تنظیمات سامانه', icon: Settings, perms: ['settings.manage'] },
   ] },
 ];
@@ -124,11 +126,29 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function Notifications() {
+  const nav = useNavigate();
+  const { toast } = useToast();
   const [data, setData] = React.useState<{ notifications: any[]; unread: number }>({ notifications: [], unread: 0 });
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
-  const load = React.useCallback(() => get('/system/notifications').then(setData).catch(() => {}), []);
-  React.useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
+  const seen = React.useRef<number | null>(null);
+  const load = React.useCallback(() => get('/system/notifications?limit=15').then((d) => {
+    // pop a toast for anything that arrived since the last poll (not on first load)
+    const newest = d.notifications[0]?.id ?? 0;
+    if (seen.current !== null && newest > seen.current) {
+      const fresh = d.notifications.filter((n: any) => n.id > seen.current! && !n.read);
+      if (fresh.length) toast({ title: fresh[0].title, description: fresh.length > 1 ? `و ${fa(fresh.length - 1)} اعلان دیگر` : fresh[0].body || undefined });
+    }
+    seen.current = Math.max(seen.current ?? 0, newest);
+    setData(d);
+  }).catch(() => {}), [toast]);
+  React.useEffect(() => {
+    load();
+    const t = setInterval(load, 45000);
+    const on = () => load();
+    window.addEventListener('prism:notifications', on);
+    return () => { clearInterval(t); window.removeEventListener('prism:notifications', on); };
+  }, [load]);
   React.useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
@@ -137,28 +157,40 @@ function Notifications() {
     document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, [open]);
+  const go = async (n: any) => {
+    setOpen(false);
+    if (!n.read) await post('/system/notifications/read', { ids: [n.id] }).catch(() => {});
+    load();
+    nav(n.link && n.link !== '#' ? n.link : '/notifications');
+  };
   return (
     <div className="relative" ref={ref}>
-      <Button variant="ghost" size="icon" aria-label={`اعلان‌ها${data.unread ? ` (${fa(data.unread)} خوانده‌نشده)` : ''}`} aria-expanded={open}
-        onClick={() => { setOpen((o) => !o); if (!open && data.unread) post('/system/notifications/read').then(load); }}>
+      <Button variant="ghost" size="icon" aria-label={`اعلان‌ها${data.unread ? ` (${fa(data.unread)} خوانده‌نشده)` : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Bell className="size-5" strokeWidth={1.5} />
-        {data.unread > 0 && <span className="absolute end-2 top-2 size-2 rounded-full bg-brand" />}
+        {data.unread > 0 && <span className="absolute end-1 top-1 grid min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] font-bold leading-4 text-brand-foreground">{data.unread > 9 ? '۹+' : fa(data.unread)}</span>}
       </Button>
       {open && (
-        <div className="absolute end-0 top-12 z-50 w-80 rounded-overlay border border-border bg-popover p-2 text-popover-foreground shadow-overlay">
-          <p className="px-2 pb-2 text-xs font-medium text-muted-foreground">اعلان‌ها</p>
+        <div className="absolute end-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-overlay border border-border bg-popover p-2 text-popover-foreground shadow-overlay">
+          <div className="flex items-center justify-between px-2 pb-2">
+            <p className="text-xs font-medium text-muted-foreground">اعلان‌ها</p>
+            {data.unread > 0 && <button type="button" className="text-xs text-brand" onClick={() => post('/system/notifications/read', {}).then(load)}>خواندن همه</button>}
+          </div>
           {data.notifications.length === 0 && <p className="px-2 py-6 text-center text-sm text-muted-foreground">اعلان تازه‌ای ندارید</p>}
-          <ul className="max-h-80 space-y-1 overflow-auto">
+          <ul className="max-h-96 space-y-1 overflow-auto">
             {data.notifications.map((n) => (
-              <li key={n.id} className="rounded-control px-2 py-2 hover:bg-accent">
-                <a href={n.link || '#'} className="block">
-                  <p className={cn('text-sm font-medium', n.level === 'error' && 'text-destructive')}>{n.title}</p>
-                  {n.body && <p className="line-clamp-2 text-xs text-muted-foreground">{n.body}</p>}
-                  <p className="text-[11px] text-muted-foreground">{relTime(n.created_at)}</p>
-                </a>
+              <li key={n.id}>
+                <button type="button" onClick={() => go(n)} className={cn('flex w-full gap-2 rounded-control px-2 py-2 text-start hover:bg-accent', !n.read && 'bg-brand/5')}>
+                  <span className={cn('mt-2 size-1.5 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-brand')} />
+                  <span className="min-w-0 flex-1">
+                    <span className={cn('block text-sm', !n.read && 'font-medium', n.level === 'error' && 'text-destructive')}>{n.title}</span>
+                    {n.body && <span className="line-clamp-2 block text-xs text-muted-foreground">{n.body}</span>}
+                    <span className="block text-[11px] text-muted-foreground">{n.user_id == null ? 'اطلاعیه · ' : ''}{relTime(n.created_at)}</span>
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
+          <button type="button" onClick={() => { setOpen(false); nav('/notifications'); }} className="mt-1 w-full rounded-control px-2 py-2 text-center text-sm text-brand hover:bg-accent">همه اعلان‌ها</button>
         </div>
       )}
     </div>

@@ -319,7 +319,25 @@ const migrations = [
      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
    );
    CREATE INDEX idx_comments_dash ON dashboard_comments(dashboard_id, kind, status);
-   UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'feedback.manage') WHERE (is_system = 2 OR name = 'مهندس داده') AND permissions NOT LIKE '%feedback.manage%';`,
+   UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'feedback.manage') WHERE (is_system = 2 OR name = 'مهندس داده') AND permissions NOT LIKE '%feedback.manage%';
+   UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'news.manage') WHERE is_system = 2 AND permissions NOT LIKE '%news.manage%';`,
+  // 10: per-user read state for broadcast notifications; announcements (news feed on the login page)
+  `CREATE TABLE notification_reads (
+     notification_id INTEGER NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     PRIMARY KEY (notification_id, user_id)
+   );
+   CREATE TABLE announcements (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind TEXT NOT NULL DEFAULT 'news',     -- news | update | maintenance
+     title TEXT NOT NULL,
+     body TEXT,
+     show_on_login INTEGER NOT NULL DEFAULT 1,
+     created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     published_at TEXT NOT NULL DEFAULT (datetime('now')),
+     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE INDEX idx_notifications_user ON notifications(user_id, id DESC);`,
 ];
 
 export function migrate() {
@@ -362,6 +380,8 @@ const DEFAULT_SETTINGS = {
   loginTitle: 'از داده تا داشبورد، با هوش مصنوعی',
   loginText: 'داده‌های واحد خود را با کمک هوش مصنوعی به داشبوردهای تحلیلی تبدیل کنید و آن‌ها را با دسترسی کنترل‌شده در اختیار همکاران خود قرار دهید.',
   supportText: '',
+  loginNews: true,            // news feed beside the login form
+  loginNewDashboards: true,   // include dashboards newly published in public sections
   accent: 'amber',
   accentButtons: false,
   defaultTheme: 'dark',

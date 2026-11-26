@@ -14,6 +14,7 @@ export type Branding = {
   accentButtons: boolean;
   defaultTheme: 'light' | 'dark';
   logoUrl: string | null;
+  loginNews?: boolean;
 };
 
 export type AccentId = 'amber' | 'turquoise' | 'lapis' | 'emerald' | 'pomegranate' | 'violet' | 'saffron' | 'rose';

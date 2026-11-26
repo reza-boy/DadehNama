@@ -22,7 +22,8 @@ type Data = { canModerate: boolean; insights: Item[]; comments: Item[]; feedback
 
 export const FEEDBACK_STATUS: Record<string, { label: string; variant: any }> = {
   open: { label: 'دریافت شد', variant: 'secondary' },
-  in_progress: { label: 'در حال بررسی', variant: 'warning' },
+  discussion: { label: 'نیاز به گفت‌وگو', variant: 'brand' },
+  in_progress: { label: 'تایید شد، در حال انجام', variant: 'warning' },
   done: { label: 'انجام شد', variant: 'success' },
   declined: { label: 'رد شد', variant: 'destructive' },
 };
@@ -64,7 +65,7 @@ export function ItemActions({ x, canModerate, onDone }: { x: Item; canModerate: 
           <Button size="sm" variant="ghost" onClick={() => act(() => post(`/discussion/${x.id}/review`, { action: 'reject' }), 'نظر رد شد')}><Ban className="size-4" />رد</Button>
         </>}
         {canModerate && x.kind === 'feedback' && (
-          <div className="w-40"><Select aria-label="وضعیت درخواست" value={x.status} onChange={(e) => act(() => post(`/discussion/${x.id}/status`, { status: e.target.value }), 'وضعیت به‌روز شد')}
+          <div className="w-56"><Select aria-label="وضعیت درخواست" value={x.status} onChange={(e) => act(() => post(`/discussion/${x.id}/status`, { status: e.target.value }), 'وضعیت به‌روز شد')}
             options={Object.entries(FEEDBACK_STATUS).map(([value, v]) => ({ value, label: v.label }))} /></div>
         )}
         {canReply && !open && <Button size="sm" variant="ghost" onClick={() => setOpen(true)}><CornerDownLeft className="size-4" />{canModerate ? 'پاسخ / توضیح' : 'پیگیری'}</Button>}
@@ -182,7 +183,7 @@ export function DiscussionPanel({ dashboardId, data, reload, onClose }: { dashbo
             <div className="space-y-2">
               <Textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="نظر یا پرسش خود را درباره این داشبورد بنویسید…" aria-label="متن نظر" />
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">{mod ? 'نظر شما بی‌درنگ منتشر می‌شود.' : 'پس از تایید مسئول داده بخش برای همه نمایش داده می‌شود.'}</p>
+                <p className="text-xs text-muted-foreground">{mod ? 'نظر شما بی‌درنگ منتشر می‌شود.' : 'پس از تایید ناظر داده بخش برای همه نمایش داده می‌شود.'}</p>
                 <Button size="sm" disabled={!comment.trim()} onClick={() => send({ kind: 'comment', body: comment }, mod ? 'نظر منتشر شد' : 'نظر برای تایید ارسال شد', () => setComment(''))}><Send className="size-4" />ارسال</Button>
               </div>
             </div>

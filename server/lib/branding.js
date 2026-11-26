@@ -44,6 +44,7 @@ export function publicBranding(s = getSettings()) {
     appName: s.appName, orgName: s.orgName, loginTitle: s.loginTitle, loginText: s.loginText, supportText: s.supportText,
     accent: ACCENTS.includes(s.accent) ? s.accent : 'amber', accentButtons: !!s.accentButtons,
     defaultTheme: s.defaultTheme === 'light' ? 'light' : 'dark',
+    loginNews: s.loginNews !== false,
     logoUrl: s.logo?.v ? `/api/auth/logo?v=${s.logo.v}` : null,
   };
 }

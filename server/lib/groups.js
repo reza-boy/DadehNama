@@ -149,3 +149,19 @@ export function isSteward(user, groupId, index = groupIndex()) {
 export function stewardGroups(user, index = groupIndex()) {
   return [...index.keys()].filter((id) => isSteward(user, id, index));
 }
+
+/**
+ * Tell people about a newly published dashboard: everyone for public sections or
+ * organisation-wide dashboards (one broadcast), otherwise the members of its section.
+ */
+export function announceDashboard(d) {
+  const title = `داشبورد تازه: «${d.title}»`;
+  const index = groupIndex();
+  const isPublic = d.visibility === 'organization' || (d.group_id && ancestry(d.group_id, index).some((g) => index.get(g)?.is_public));
+  if (isPublic) { run("INSERT INTO notifications (user_id, level, title, body, link) VALUES (NULL, 'info', ?, ?, ?)", title, null, `/d/${d.id}`); return; }
+  if (!d.group_id) return;
+  const ids = [d.group_id, ...descendants(d.group_id, index)];
+  for (const u of all(`SELECT id FROM users WHERE status = 'active' AND group_id IN (${ids.map(() => '?').join(',')})`, ...ids)) {
+    if (u.id !== d.owner_id) run("INSERT INTO notifications (user_id, level, title, link) VALUES (?, 'info', ?, ?)", u.id, title, `/d/${d.id}`);
+  }
+}

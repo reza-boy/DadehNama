@@ -57,7 +57,7 @@ export default function ChangePasswordPage() {
             {me?.mustChangePassword ? 'برای امنیت حساب، پیش از ادامه باید رمز عبور موقت خود را عوض کنید.' : 'رمز عبور خود را تغییر دهید.'}
           </p>
         </div>
-        <PasswordForm submitLabel="ذخیره و ادامه" onDone={() => nav(landingFor(me?.permissions || []), { replace: true })} />
+        <PasswordForm submitLabel="ذخیره و ادامه" onDone={() => nav(landingFor(me?.permissions || [], me?.steward), { replace: true })} />
       </Card>
     </div>
   );

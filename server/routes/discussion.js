@@ -17,8 +17,8 @@ export const discussion = Router();
 discussion.use(requirePerm('dashboards.view'));
 
 const CATEGORIES = { suggestion: 'پیشنهاد', data_issue: 'مشکل داده', change_request: 'درخواست تغییر', question: 'پرسش' };
-const FEEDBACK_STATUS = ['open', 'in_progress', 'done', 'declined'];
-const STATUS_FA = { open: 'دریافت شد', in_progress: 'در حال بررسی', done: 'انجام شد', declined: 'رد شد' };
+const FEEDBACK_STATUS = ['open', 'discussion', 'in_progress', 'done', 'declined'];
+const STATUS_FA = { open: 'دریافت شد', discussion: 'نیاز به گفت‌وگو', in_progress: 'تایید شد، در حال انجام', done: 'انجام شد', declined: 'رد شد' };
 
 export function canModerate(user, d) {
   return can(user, 'feedback.manage') || can(user, 'dashboards.admin') || isSteward(user, d.group_id);
@@ -194,7 +194,7 @@ discussion.get('/inbox', (req, res) => {
   const mine = all_ ? null : new Set(stewardGroups(req.user, index).flatMap((g) => [g, ...descendants(g, index)]));
   if (mine && !mine.size) return res.json({ items: [], counts: { pendingComments: 0, openFeedback: 0 }, scope: 'none' });
   const dashboards = new Map(all('SELECT id, title, group_id FROM dashboards').filter((d) => all_ || mine.has(d.group_id)).map((d) => [d.id, d]));
-  const rows = all("SELECT * FROM dashboard_comments WHERE kind IN ('comment', 'feedback') ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'open' THEN 1 WHEN 'in_progress' THEN 2 ELSE 3 END, id DESC LIMIT 500")
+  const rows = all("SELECT * FROM dashboard_comments WHERE kind IN ('comment', 'feedback') ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'open' THEN 1 WHEN 'discussion' THEN 2 WHEN 'in_progress' THEN 3 ELSE 4 END, id DESC LIMIT 500")
     .filter((r) => dashboards.has(r.dashboard_id) && (!req.query.dashboard || r.dashboard_id === Number(req.query.dashboard)));
   const replies = all("SELECT * FROM dashboard_comments WHERE kind = 'reply' ORDER BY id");
   const items = withAuthors(rows).map((x, i) => {
@@ -204,7 +204,7 @@ discussion.get('/inbox', (req, res) => {
   });
   res.json({
     items,
-    counts: { pendingComments: items.filter((x) => x.kind === 'comment' && x.status === 'pending').length, openFeedback: items.filter((x) => x.kind === 'feedback' && ['open', 'in_progress'].includes(x.status)).length },
+    counts: { pendingComments: items.filter((x) => x.kind === 'comment' && x.status === 'pending').length, openFeedback: items.filter((x) => x.kind === 'feedback' && ['open', 'discussion', 'in_progress'].includes(x.status)).length },
     scope: all_ ? 'all' : 'stewards',
   });
 });

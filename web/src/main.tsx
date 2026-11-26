@@ -14,6 +14,8 @@ import OverviewPage from '@/pages/Overview';
 import StudioPage from '@/pages/Studio';
 import GroupsPage from '@/pages/Groups';
 import FeedbackPage from '@/pages/Feedback';
+import NotificationsPage from '@/pages/Notifications';
+import NewsAdminPage from '@/pages/NewsAdmin';
 import AnalyticsPage from '@/pages/Analytics';
 import AdminHomePage, { AdminReviewsPage } from '@/pages/AdminHome';
 import StudioEditPage from '@/pages/StudioEdit';
@@ -69,6 +71,8 @@ function App() {
         <Route path="admin/reviews" element={<Guard perms={['dashboards.approve']}><AdminReviewsPage /></Guard>} />
         <Route path="admin/analytics" element={<Guard perms={['monitoring.view']}><AnalyticsPage /></Guard>} />
         <Route path="feedback" element={<FeedbackPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="admin/news" element={<Guard perms={['news.manage']}><NewsAdminPage /></Guard>} />
         <Route path="admin/groups" element={<Guard perms={['groups.manage']}><GroupsPage /></Guard>} />
         <Route path="admin/users" element={<Guard perms={['users.view']}><UsersPage /></Guard>} />
         <Route path="admin/roles" element={<Guard perms={['roles.view']}><RolesPage /></Guard>} />
@@ -78,7 +82,7 @@ function App() {
         <Route path="admin/settings" element={<Guard perms={['settings.manage']}><SettingsPage /></Guard>} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="studio" element={<Guard perms={['studio.use']}><StudioPage /></Guard>} />
-        <Route path="studio/:id" element={<Guard perms={['studio.use', 'dashboards.approve']} any><StudioEditPage /></Guard>} />
+        <Route path="studio/:id" element={<Guard perms={['studio.use', 'dashboards.approve', 'dashboards.view']} any><StudioEditPage /></Guard>} />
         <Route path="kit" element={<Guard perms={['dashboards.upload', 'dashboards.bind', 'datasets.manage']} any><KitPage /></Guard>} />
         <Route path="*" element={<EmptyState title="صفحه پیدا نشد" description="نشانی را بررسی کنید یا از منوی کناری یک بخش را انتخاب کنید." />} />
       </Route>

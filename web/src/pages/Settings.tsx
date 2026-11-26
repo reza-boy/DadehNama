@@ -178,6 +178,14 @@ export default function SettingsPage() {
             <div className="space-y-4">
               <Field label="عنوان" htmlFor="lt"><Input id="lt" maxLength={80} value={f.loginTitle} onChange={set('loginTitle')} /></Field>
               <Field label="متن معرفی" htmlFor="lx"><Textarea id="lx" maxLength={300} showCount rows={3} value={f.loginText} onChange={set('loginText')} /></Field>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                <span>فید «تازه‌های سامانه» کنار فرم ورود<span className="block text-xs text-muted-foreground">اخبار و اطلاعیه‌ها (از «اخبار و اطلاعیه‌ها» در پنل مدیریت)</span></span>
+                <Switch checked={f.loginNews !== false} onCheckedChange={(v) => setF({ ...f, loginNews: v })} aria-label="فید خبری صفحه ورود" />
+              </label>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                <span>نمایش داشبوردهای تازه بخش‌های عمومی در فید<span className="block text-xs text-muted-foreground">فقط داشبوردهای بخش‌های عمومی؛ نام داشبوردهای خصوصی هرگز در صفحه ورود نمی‌آید</span></span>
+                <Switch checked={f.loginNewDashboards !== false} onCheckedChange={(v) => setF({ ...f, loginNewDashboards: v })} aria-label="داشبوردهای تازه در فید" />
+              </label>
               <Field label="راه ارتباط با پشتیبانی (اختیاری)" htmlFor="sp" hint="زیر فرم ورود نمایش داده می‌شود؛ مثلاً «پشتیبانی: واحد فناوری اطلاعات، داخلی ۲۴۵۰»">
                 <Input id="sp" maxLength={160} value={f.supportText} onChange={set('supportText')} />
               </Field>

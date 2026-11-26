@@ -11,6 +11,7 @@ import { canUseDataset } from './datasets.js';
 import { processUpload, versionDir } from '../hosting/upload.js';
 import { loadDashboard, currentVersion, serialize, storeVersion, afterVersionChange, dashboardAccess, checkBindings } from './dashboards.js';
 import { generateDashboard, aiStatus } from '../ai/index.js';
+import { announceDashboard, isSteward, stewardGroups, groupIndex, descendants } from '../lib/groups.js';
 
 /**
  * Dashboard studio: a user picks datasets they may use, the AI (or the built-in template)
@@ -18,7 +19,7 @@ import { generateDashboard, aiStatus } from '../ai/index.js';
  * publishing. Someone with dashboards.approve reviews and publishes it.
  */
 export const studio = Router();
-studio.use(requireAnyPerm('studio.use', 'dashboards.approve'));
+studio.use(requirePerm('dashboards.view')); // building needs studio.use; reviewing needs approve rights or section supervision
 const builder = requirePerm('studio.use');
 
 const keyOf = (datasetId) => `d${datasetId}`;
@@ -109,6 +110,11 @@ function cleanIds(list) {
   return ids;
 }
 
+/** Global approvers, or the data supervisor (ناظر داده) of the dashboard's section. */
+export function canApprove(user, d) {
+  return can(user, 'dashboards.approve') || isSteward(user, d.group_id);
+}
+
 function approvers() {
   return all(`SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
     WHERE u.status = 'active' AND r.permissions LIKE '%"dashboards.approve"%'`).map((r) => r.id);
@@ -116,8 +122,10 @@ function approvers() {
 
 // ---------------------------------------------------------------- overview
 studio.get('/status', (req, res) => {
-  const pending = can(req.user, 'dashboards.approve') ? one("SELECT COUNT(*) n FROM dashboards WHERE review_state = 'pending'").n : 0;
-  res.json({ ai: aiStatus(), canApprove: can(req.user, 'dashboards.approve'), pending });
+  const index = groupIndex();
+  const mine = new Set(stewardGroups(req.user, index).flatMap((g) => [g, ...descendants(g, index)]));
+  const pendingRows = all("SELECT group_id FROM dashboards WHERE review_state = 'pending'").filter((d) => can(req.user, 'dashboards.approve') || mine.has(d.group_id));
+  res.json({ ai: aiStatus(), canApprove: can(req.user, 'dashboards.approve') || mine.size > 0, pending: pendingRows.length });
 });
 
 studio.get('/datasets', builder, (req, res) => {
@@ -210,7 +218,11 @@ studio.post('/projects/:id/submit', builder, (req, res) => {
   if (groupId && !one('SELECT id FROM groups WHERE id = ?', groupId)) throw badRequest('گروه انتخاب‌شده وجود ندارد');
   run("UPDATE dashboards SET review_state = 'pending', review_note = NULL, submitted_at = datetime('now'), submitted_by = ?, visibility = ?, group_id = ?, updated_at = datetime('now') WHERE id = ?", req.user.id, visibility, groupId || null, d.id);
   logStep(d, req.user, 'submit', { note: message, version: d.current_version });
-  for (const uid of approvers()) if (uid !== req.user.id) notify(uid, 'info', `درخواست انتشار: «${d.title}»`, `${req.user.fullName} داشبورد را برای انتشار فرستاده است.${message ? ` توضیح: ${message}` : ''}`, `/studio/${d.id}`);
+  const sectionSupervisors = all("SELECT id FROM users WHERE status = 'active'").map((u) => u.id).filter((uid) => {
+    const ctx = { id: uid, roleIds: all('SELECT role_id FROM user_roles WHERE user_id = ?', uid).map((r) => r.role_id), groupId: one('SELECT group_id FROM users WHERE id = ?', uid).group_id };
+    return isSteward(ctx, d.group_id);
+  });
+  for (const uid of new Set([...approvers(), ...sectionSupervisors])) if (uid !== req.user.id) notify(uid, 'info', `درخواست انتشار: «${d.title}»`, `${req.user.fullName} داشبورد را برای انتشار فرستاده است.${message ? ` توضیح: ${message}` : ''}`, `/studio/${d.id}`);
   audit(req, 'studio.submitted', 'dashboard', d.id, { version: d.current_version, visibility });
   res.json(detail(d, req.user));
 });
@@ -222,8 +234,13 @@ studio.post('/projects/:id/withdraw', builder, (req, res) => {
   res.json(detail(d, req.user));
 });
 
-studio.get('/reviews', requirePerm('dashboards.approve'), (req, res) => {
-  const rows = all("SELECT * FROM dashboards WHERE review_state = 'pending' ORDER BY submitted_at");
+studio.get('/reviews', (req, res) => {
+  let rows = all("SELECT * FROM dashboards WHERE review_state = 'pending' ORDER BY submitted_at");
+  if (!can(req.user, 'dashboards.approve')) {
+    const index = groupIndex();
+    const mine = new Set(stewardGroups(req.user, index).flatMap((g) => [g, ...descendants(g, index)]));
+    rows = rows.filter((d) => mine.has(d.group_id));
+  }
   res.json({ reviews: rows.map((d) => ({ ...serialize(d, req.user), submittedBy: one('SELECT full_name AS fullName, username FROM users WHERE id = ?', d.submitted_by) })) });
 });
 
@@ -233,8 +250,9 @@ function loadPending(id) {
   return d;
 }
 
-studio.post('/projects/:id/approve', requirePerm('dashboards.approve'), (req, res) => {
+studio.post('/projects/:id/approve', (req, res) => {
   const d = loadPending(req.params.id);
+  if (!canApprove(req.user, d)) throw forbidden('تایید انتشار با ناظر داده همین بخش یا تاییدکننده انتشار است');
   const problems = checkBindings(d, currentVersion(d).manifest).filter((b) => b.status === 'unbound' || b.status === 'mismatch');
   if (problems.length) throw badRequest(`داده این بخش‌ها وصل نیست: ${problems.map((p) => p.label).join('، ')}`);
   const note = String(req.body?.note || '').trim().slice(0, 1000) || null;
@@ -248,11 +266,13 @@ studio.post('/projects/:id/approve', requirePerm('dashboards.approve'), (req, re
   logStep(d, req.user, 'approve', { note, version: d.current_version });
   notify(d.owner_id, 'success', `داشبورد «${d.title}» منتشر شد`, note ? `نظر بررسی‌کننده: ${note}` : 'درخواست انتشار شما تایید شد.', `/d/${d.id}`);
   audit(req, 'studio.approved', 'dashboard', d.id, { version: d.current_version });
+  if (d.status !== 'published') announceDashboard(loadDashboard(d.id));
   res.json(detail(d, req.user));
 });
 
-studio.post('/projects/:id/reject', requirePerm('dashboards.approve'), (req, res) => {
+studio.post('/projects/:id/reject', (req, res) => {
   const d = loadPending(req.params.id);
+  if (!canApprove(req.user, d)) throw forbidden('تایید انتشار با ناظر داده همین بخش یا تاییدکننده انتشار است');
   const note = String(req.body?.note || '').trim().slice(0, 1000);
   if (!note) throw badRequest('دلیل رد درخواست را بنویسید تا سازنده بتواند اصلاح کند');
   run("UPDATE dashboards SET review_state = 'rejected', review_note = ?, reviewed_at = datetime('now'), reviewed_by = ?, updated_at = datetime('now') WHERE id = ?", note, req.user.id, d.id);

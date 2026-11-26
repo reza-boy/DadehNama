@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardCheck, Users, FolderTree, ShieldCheck, Database, Table2, Workflow, Activity, LayoutGrid, AlertTriangle, ArrowLeft } from 'lucide-react';
+import { MessagesSquare, ClipboardCheck, Users, FolderTree, ShieldCheck, Database, Table2, Workflow, Activity, LayoutGrid, AlertTriangle, ArrowLeft } from 'lucide-react';
 import { get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn, fa } from '@/lib/utils';
@@ -19,6 +19,7 @@ export default function AdminHomePage() {
   const d = data || {};
   const tiles: Tile[] = [
     d.pendingReviews !== undefined && { to: '/admin/reviews', icon: ClipboardCheck, label: 'در انتظار تایید', value: d.pendingReviews, alert: d.pendingReviews > 0 },
+    d.feedback && { to: '/feedback', icon: MessagesSquare, label: 'نظرات و درخواست‌ها', value: d.feedback.pendingComments + d.feedback.openFeedback, note: `${fa(d.feedback.pendingComments)} نظر در انتظار تایید · ${fa(d.feedback.openFeedback)} درخواست باز`, alert: d.feedback.pendingComments + d.feedback.openFeedback > 0 },
     d.users && { to: '/admin/users', icon: Users, label: 'کاربران فعال', value: d.users.active, note: d.users.withoutGroup ? `${fa(d.users.withoutGroup)} بدون گروه` : `از ${fa(d.users.total)}`, alert: d.users.withoutGroup > 0 },
     d.groups && { to: '/admin/groups', icon: FolderTree, label: 'گروه‌ها و بخش‌ها', value: d.groups.total, note: d.groups.unfiledDashboards ? `${fa(d.groups.unfiledDashboards)} داشبورد بدون گروه` : undefined },
     d.roles !== undefined && { to: '/admin/roles', icon: ShieldCheck, label: 'نقش‌ها', value: d.roles },

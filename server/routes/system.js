@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { one, all, run, getSettings, setSettings } from '../store.js';
-import { badRequest, parseJSON } from '../lib/http.js';
+import { badRequest, notFound, parseJSON } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { requirePerm, requireAnyPerm, can } from '../auth/session.js';
 import { dashboardAccess } from './dashboards.js';
@@ -64,6 +64,8 @@ system.patch('/settings', requirePerm('settings.manage'), (req, res) => {
   text('supportText', 160);
   if (b.accent !== undefined) { if (!ACCENTS.includes(b.accent)) throw badRequest('رنگ انتخاب‌شده معتبر نیست'); patch.accent = b.accent; }
   if (b.accentButtons !== undefined) patch.accentButtons = !!b.accentButtons;
+  if (b.loginNews !== undefined) patch.loginNews = !!b.loginNews;
+  if (b.loginNewDashboards !== undefined) patch.loginNewDashboards = !!b.loginNewDashboards;
   if (b.defaultTheme !== undefined) patch.defaultTheme = b.defaultTheme === 'light' ? 'light' : 'dark';
   if (b.timezone !== undefined) {
     const tz = String(b.timezone || '').trim();
@@ -110,13 +112,62 @@ system.delete('/branding/logo', requirePerm('settings.manage'), (req, res) => {
   res.json({ settings: settingsView() });
 });
 
+const NOTE_SQL = `SELECT n.*, CASE WHEN n.user_id IS NULL THEN (SELECT 1 FROM notification_reads r WHERE r.notification_id = n.id AND r.user_id = ?) ELSE (n.read_at IS NOT NULL) END AS is_read
+  FROM notifications n WHERE (n.user_id = ? OR n.user_id IS NULL) AND n.created_at >= (SELECT created_at FROM users WHERE id = ?)`;
+
+/** Personal notifications plus broadcasts (e.g. announcements); read state is per user. */
 system.get('/notifications', (req, res) => {
-  const list = all('SELECT * FROM notifications WHERE user_id = ? OR user_id IS NULL ORDER BY id DESC LIMIT 50', req.user.id);
-  res.json({ notifications: list, unread: list.filter((n) => !n.read_at).length });
+  const limit = Math.min(200, Math.max(10, Number(req.query.limit) || 30));
+  const list = all(`${NOTE_SQL} ORDER BY n.id DESC LIMIT ?`, req.user.id, req.user.id, req.user.id, limit).map((n) => ({ ...n, read: !!n.is_read }));
+  const unread = all(NOTE_SQL, req.user.id, req.user.id, req.user.id).filter((n) => !n.is_read).length;
+  res.json({ notifications: list, unread });
 });
 
+/** Mark some (ids) or all notifications read for this user. */
 system.post('/notifications/read', (req, res) => {
-  run("UPDATE notifications SET read_at = datetime('now') WHERE (user_id = ? OR user_id IS NULL) AND read_at IS NULL", req.user.id);
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : null;
+  const rows = all(NOTE_SQL, req.user.id, req.user.id, req.user.id).filter((n) => !n.is_read && (!ids || ids.includes(n.id)));
+  for (const n of rows) {
+    if (n.user_id) run("UPDATE notifications SET read_at = datetime('now') WHERE id = ?", n.id);
+    else run('INSERT OR IGNORE INTO notification_reads (notification_id, user_id) VALUES (?, ?)', n.id, req.user.id);
+  }
+  res.json({ ok: true, marked: rows.length });
+});
+
+// ---------------------------------------------------------------- announcements (news on the login page)
+const KINDS = ['news', 'update', 'maintenance'];
+const serializeAnn = (a) => ({ id: a.id, kind: a.kind, title: a.title, body: a.body, showOnLogin: !!a.show_on_login, publishedAt: a.published_at, author: a.author || null });
+
+system.get('/announcements', requirePerm('news.manage'), (_req, res) => {
+  res.json({ announcements: all('SELECT a.*, u.full_name author FROM announcements a LEFT JOIN users u ON u.id = a.created_by ORDER BY a.published_at DESC').map(serializeAnn) });
+});
+
+function cleanAnn(b) {
+  const title = String(b.title || '').trim().slice(0, 160);
+  if (!title) throw badRequest('عنوان خبر را بنویسید');
+  return { title, body: String(b.body || '').trim().slice(0, 2000) || null, kind: KINDS.includes(b.kind) ? b.kind : 'news', show: b.showOnLogin === false ? 0 : 1 };
+}
+
+system.post('/announcements', requirePerm('news.manage'), (req, res) => {
+  const a = cleanAnn(req.body || {});
+  const id = Number(run('INSERT INTO announcements (kind, title, body, show_on_login, created_by) VALUES (?, ?, ?, ?, ?)', a.kind, a.title, a.body, a.show, req.user.id).lastInsertRowid);
+  // optionally tell everyone in the notification center
+  if (req.body?.notify) run('INSERT INTO notifications (user_id, level, title, body, link) VALUES (NULL, ?, ?, ?, ?)', a.kind === 'maintenance' ? 'warning' : 'info', a.title, a.body, '/notifications');
+  audit(req, 'announcement.created', 'announcement', id, { title: a.title, notify: !!req.body?.notify });
+  res.status(201).json({ id });
+});
+
+system.patch('/announcements/:id', requirePerm('news.manage'), (req, res) => {
+  const cur = one('SELECT * FROM announcements WHERE id = ?', req.params.id);
+  if (!cur) throw notFound('خبر یافت نشد');
+  const a = cleanAnn({ title: cur.title, body: cur.body, kind: cur.kind, showOnLogin: !!cur.show_on_login, ...req.body });
+  run("UPDATE announcements SET kind = ?, title = ?, body = ?, show_on_login = ?, updated_at = datetime('now') WHERE id = ?", a.kind, a.title, a.body, a.show, cur.id);
+  res.json({ ok: true });
+});
+
+system.delete('/announcements/:id', requirePerm('news.manage'), (req, res) => {
+  run('DELETE FROM announcements WHERE id = ?', req.params.id);
+  audit(req, 'announcement.deleted', 'announcement', Number(req.params.id));
   res.json({ ok: true });
 });
 
@@ -134,6 +185,10 @@ system.get('/principals', requireAnyPerm('dashboards.upload', 'dashboards.publis
 system.get('/admin-summary', (req, res) => {
   const c = (perm) => can(req.user, perm);
   const out = {};
+  if (c('feedback.manage')) out.feedback = {
+    pendingComments: one("SELECT COUNT(*) n FROM dashboard_comments WHERE kind = 'comment' AND status = 'pending'").n,
+    openFeedback: one("SELECT COUNT(*) n FROM dashboard_comments WHERE kind = 'feedback' AND status IN ('open', 'in_progress')").n,
+  };
   if (c('dashboards.approve')) out.pendingReviews = one("SELECT COUNT(*) n FROM dashboards WHERE review_state = 'pending'").n;
   if (c('users.view')) out.users = { total: one('SELECT COUNT(*) n FROM users').n, active: one("SELECT COUNT(*) n FROM users WHERE status = 'active'").n, withoutGroup: one('SELECT COUNT(*) n FROM users WHERE group_id IS NULL').n };
   if (c('groups.manage')) out.groups = { total: one('SELECT COUNT(*) n FROM groups').n, unfiledDashboards: one('SELECT COUNT(*) n FROM dashboards WHERE group_id IS NULL').n };

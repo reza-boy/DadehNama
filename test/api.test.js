@@ -541,7 +541,7 @@ test('discussion: moderated comments, private feedback to the data team, analysi
   const mine = (await u1.get(`/api/discussion/dashboard/${dash.id}`)).body.feedback[0];
   assert.equal(mine.status, 'in_progress');
   assert.equal(mine.replies[0].body, 'در نسخه بعدی اضافه می‌شود');
-  assert.ok((await u1.get('/api/system/notifications')).body.notifications.some((n) => n.title.includes('در حال بررسی')));
+  assert.ok((await u1.get('/api/system/notifications')).body.notifications.some((n) => n.title.includes('در حال انجام')));
 
   // analysis note: only stewards / data team; visible to every viewer; one pinned banner
   assert.equal((await u1.post(`/api/discussion/dashboard/${dash.id}`, { kind: 'insight', body: 'x' })).status, 403);
@@ -551,4 +551,48 @@ test('discussion: moderated comments, private feedback to the data team, analysi
   // someone without access to the dashboard sees nothing
   const { c: other } = await makeUser('fin_user', 'بیننده', { groupName: 'خزانه‌داری' });
   assert.equal((await other.get(`/api/discussion/dashboard/${dash.id}`)).status, 403);
+});
+
+test('notifications are per user (broadcasts too); announcements feed the login page; governance role exists', async () => {
+  const a = await adminClient();
+  assert.ok((await a.get('/api/roles')).body.roles.some((r) => r.name === 'حکمرانی داده'));
+  const { c: u1 } = await makeUser('news_u1', 'بیننده');
+  const { c: u2 } = await makeUser('news_u2', 'بیننده');
+  const r = await a.post('/api/system/announcements', { kind: 'update', title: 'نسخه ۱٫۱ منتشر شد', body: 'تقویم شمسی و استودیو', showOnLogin: true, notify: true });
+  assert.equal(r.status, 201);
+  const n1 = (await u1.get('/api/system/notifications')).body;
+  assert.ok(n1.notifications.some((n) => n.title === 'نسخه ۱٫۱ منتشر شد' && !n.read));
+  await u1.post('/api/system/notifications/read', {});
+  assert.equal((await u1.get('/api/system/notifications')).body.unread, 0);
+  // reading a broadcast does not mark it read for anyone else
+  assert.ok((await u2.get('/api/system/notifications')).body.notifications.some((n) => n.title === 'نسخه ۱٫۱ منتشر شد' && !n.read));
+  // public feed: the announcement and only dashboards from public sections
+  const news = (await client().get('/api/auth/news')).body.items;
+  assert.ok(news.some((x) => x.title === 'نسخه ۱٫۱ منتشر شد'));
+  assert.ok(news.every((x) => x.kind !== 'dashboard' || !x.title.includes('تراز')));
+  assert.equal((await u1.post('/api/system/announcements', { title: 'x' })).status, 403);
+  await a.patch('/api/system/settings', { loginNews: false });
+  assert.equal((await client().get('/api/auth/news')).body.items.length, 0);
+  await a.patch('/api/system/settings', { loginNews: true });
+});
+
+test('section data supervisor approves publish requests for their own section only', async () => {
+  const a = await adminClient();
+  const opts = (await a.get('/api/groups/options')).body.groups;
+  const g = (n) => opts.find((x) => x.name === n).id;
+  const { c: builder, id: builderId } = await makeUser('fin_builder', 'سازنده داشبورد', { groupName: 'خزانه‌داری' });
+  const { c: sup, id: supId } = await makeUser('fin_supervisor', 'بیننده', { groupName: 'واحد مالی' });
+  const { c: otherSup, id: otherId } = await makeUser('sales_supervisor2', 'بیننده', { groupName: 'واحد فروش' });
+  await a.put(`/api/groups/${g('واحد مالی')}/access`, { entries: [{ principal_type: 'group', principal_id: g('واحد مالی'), level: 'view' }, { principal_type: 'user', principal_id: supId, level: 'edit' }] });
+  await a.put(`/api/groups/${g('واحد فروش')}/access`, { entries: [{ principal_type: 'group', principal_id: g('واحد فروش'), level: 'view' }, { principal_type: 'user', principal_id: otherId, level: 'edit' }] });
+  const ds = (await builder.get('/api/studio/datasets')).body.datasets[0];
+  const p = (await builder.post('/api/studio/projects', { title: 'نقدینگی', datasetIds: [ds.id] })).body.dashboard;
+  assert.equal(p.group.name, 'خزانه‌داری');
+  await builder.post(`/api/studio/projects/${p.id}/submit`, {});
+  assert.ok((await sup.get('/api/studio/reviews')).body.reviews.some((r) => r.id === p.id));
+  assert.ok(!(await otherSup.get('/api/studio/reviews')).body.reviews.some((r) => r.id === p.id));
+  assert.equal((await otherSup.post(`/api/studio/projects/${p.id}/approve`, {})).status, 403);
+  assert.equal((await sup.get(`/api/studio/projects/${p.id}`)).status, 200);
+  assert.equal((await sup.post(`/api/studio/projects/${p.id}/approve`, { note: 'تایید ناظر داده' })).status, 200);
+  void builderId;
 });

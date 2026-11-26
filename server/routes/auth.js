@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { publicBranding, logoFile } from '../lib/branding.js';
-import { groupRef, stewardGroups } from '../lib/groups.js';
+import { groupRef, stewardGroups, groupIndex, ancestry } from '../lib/groups.js';
 import { currentTimezone } from '../lib/timezone.js';
 import { one, all, run, getSettings } from '../store.js';
 import { HttpError, badRequest } from '../lib/http.js';
@@ -11,15 +11,16 @@ import { PERMISSION_GROUPS } from '../auth/permissions.js';
 export const publicAuth = Router();
 export const auth = Router();
 
-// Simple sliding-window limiter for the login endpoint (per IP).
-const attempts = new Map();
-function rateLimit(ip) {
-  const now = Date.now();
-  const list = (attempts.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
-  list.push(now);
-  attempts.set(ip, list);
-  if (list.length > 30) throw new HttpError(429, 'تعداد تلاش‌های ورود بیش از حد است؛ چند دقیقه دیگر تلاش کنید');
+// Sliding-window limiter on FAILED sign-ins per IP (guessing attempts). Successful sign-ins are not
+// counted, so many colleagues behind one office NAT / proxy can sign in at the same time.
+const failures = new Map();
+const WINDOW = 10 * 60 * 1000;
+const MAX_FAILURES = 50;
+function recent(ip) { const now = Date.now(); const list = (failures.get(ip) || []).filter((t) => now - t < WINDOW); failures.set(ip, list); return list; }
+function assertNotThrottled(ip) {
+  if (recent(ip).length >= MAX_FAILURES) throw new HttpError(429, 'تعداد تلاش‌های ناموفق ورود از این نشانی بیش از حد است؛ چند دقیقه دیگر تلاش کنید');
 }
+const recordFailure = (ip) => recent(ip).push(Date.now());
 
 export function serializeMe(ctx) {
   return {
@@ -31,12 +32,13 @@ export function serializeMe(ctx) {
 }
 
 publicAuth.post('/login', async (req, res) => {
-  rateLimit(req.ip);
+  assertNotThrottled(req.ip);
   const { login, password } = req.body || {};
   if (!login || !password) throw badRequest('نام کاربری و رمز عبور را وارد کنید');
   const s = getSettings();
   const user = one('SELECT * FROM users WHERE username = ? OR email = ?', String(login).trim(), String(login).trim());
   const fail = (reason) => {
+    recordFailure(req.ip);
     audit(req, 'auth.login_failed', 'user', user?.id ?? null, { username: String(login).slice(0, 100), reason });
     throw new HttpError(401, 'نام کاربری یا رمز عبور اشتباه است');
   };
@@ -75,6 +77,25 @@ publicAuth.post('/logout', (req, res) => {
 publicAuth.get('/config', (_req, res) => {
   const s = getSettings();
   res.json({ ...publicBranding(s), timezone: currentTimezone(), defaultLocale: s.defaultLocale, passwordMinLength: s.passwordMinLength });
+});
+
+/**
+ * News beside the login form (public): announcements marked for the login page and,
+ * if enabled, dashboards newly published in public sections. Nothing private is listed.
+ */
+publicAuth.get('/news', (_req, res) => {
+  const s = getSettings();
+  if (s.loginNews === false) return res.json({ items: [] });
+  const items = all('SELECT id, kind, title, body, published_at AS at FROM announcements WHERE show_on_login = 1 ORDER BY published_at DESC LIMIT 8');
+  if (s.loginNewDashboards !== false) {
+    const index = groupIndex();
+    for (const d of all("SELECT id, title, description, group_id, published_at FROM dashboards WHERE status = 'published' AND published_at >= datetime('now', '-60 days') ORDER BY published_at DESC LIMIT 30")) {
+      if (!d.group_id || !ancestry(d.group_id, index).some((g) => index.get(g)?.is_public)) continue;
+      items.push({ id: `d${d.id}`, kind: 'dashboard', title: d.title, body: d.description, at: d.published_at });
+    }
+  }
+  items.sort((a, b) => (a.at < b.at ? 1 : -1));
+  res.json({ items: items.slice(0, 8) });
 });
 
 /** Organisation logo (public: shown on the login page). Served inert: SVG cannot run scripts here. */
