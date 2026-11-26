@@ -44,7 +44,7 @@ function Brand({ orgName }: { orgName: string }) {
         <path d="M16 7v17" className="stroke-background" strokeWidth="2" opacity=".75" />
       </svg>
       <div className="min-w-0 leading-5">
-        <div className="text-sm font-bold">پریزم</div>
+        <div className="text-sm font-bold">داده‌نما</div>
         <div className="truncate text-[11px] text-muted-foreground">{orgName}</div>
       </div>
     </div>

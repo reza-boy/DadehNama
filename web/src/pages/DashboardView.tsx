@@ -84,7 +84,7 @@ export default function DashboardViewPage() {
     setView(null);
     setLoaded(false);
     get<View>(`/dashboards/${id}/view${previewVersion ? `?version=${previewVersion}` : ''}`)
-      .then((v) => { setView(v); setFilters(initialFilters(v.manifest.filters)); document.title = `${v.dashboard.title} | پریزم`; })
+      .then((v) => { setView(v); setFilters(initialFilters(v.manifest.filters)); document.title = `${v.dashboard.title} | داده‌نما`; })
       .catch(setError);
   }, [id, previewVersion]);
 

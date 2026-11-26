@@ -39,7 +39,7 @@ function applyTheme(t: 'light' | 'dark') {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = React.useState<Me | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [orgName, setOrgName] = React.useState('سامانه هوشمند داشبورد');
+  const [orgName, setOrgName] = React.useState('رصد هوشمند داده');
   const [theme, setThemeState] = React.useState<'light' | 'dark'>(() => {
     try { return (localStorage.getItem('prism-theme') as 'light' | 'dark') || 'dark'; } catch { return 'dark'; }
   });
@@ -60,7 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     setUnauthorizedHandler(() => setMe(null));
-    get('/auth/config').then((c) => { setOrgName(c.orgName); document.title = `پریزم | ${c.orgName}`; }).catch(() => {});
+    get('/auth/config').then((c) => { setOrgName(c.orgName); document.title = `داده‌نما | ${c.orgName}`; }).catch(() => {});
     refresh();
   }, [refresh]);
 

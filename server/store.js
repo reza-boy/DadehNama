@@ -257,6 +257,8 @@ const migrations = [
      WHERE name = 'مهندس داده' AND is_system = 1 AND permissions NOT LIKE '%monitoring.view%';`,
   // 4: new product tagline (only if the admin never customised it)
   `UPDATE settings SET value = '"سامانه هوشمند داشبورد"' WHERE key = 'orgName' AND value = '"سامانه داشبورد سازمانی"';`,
+  // 5: product renamed to «داده‌نما — رصد هوشمند داده»
+  `UPDATE settings SET value = '"رصد هوشمند داده"' WHERE key = 'orgName' AND value IN ('"سامانه داشبورد سازمانی"', '"سامانه هوشمند داشبورد"');`,
 ];
 
 export function migrate() {
@@ -292,7 +294,7 @@ export const all = (sql, ...p) => db.prepare(sql).all(...p);
 export const run = (sql, ...p) => db.prepare(sql).run(...p);
 
 const DEFAULT_SETTINGS = {
-  orgName: 'سامانه هوشمند داشبورد',
+  orgName: 'رصد هوشمند داده',
   logRetentionDays: 30,
   healthCheckMinutes: 5,
   slowQueryMs: 3000,

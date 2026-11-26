@@ -280,7 +280,7 @@ export default function ConnectionsPage() {
 
   return (
     <>
-      <PageHeader title="اتصال‌های پایگاه داده" description="موتور داده پریزم به PostgreSQL، MySQL، SQL Server، Oracle، MongoDB، ClickHouse، SQLite و هر API با خروجی JSON وصل می‌شود."
+      <PageHeader title="اتصال‌های پایگاه داده" description="موتور داده داده‌نما به PostgreSQL، MySQL، SQL Server، Oracle، MongoDB، ClickHouse، SQLite و هر API با خروجی JSON وصل می‌شود."
         actions={manage && <Button onClick={() => setDialog({ open: true, editing: null })}><Plus className="size-4" />اتصال جدید</Button>} />
       <ErrorBox error={list.error} className="mb-4" />
       <DataTable rows={(list.data?.connections || []) as any} columns={columns as any} rowKey={(r: any) => String(r.id)} loading={list.loading && !list.data} pageSize={12}
