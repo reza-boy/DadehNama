@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, LayoutGrid, Database, Table2, Workflow, Users, ShieldCheck, ScrollText, Settings, BookOpen,
-  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity,
+  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity, Sparkles,
 } from 'lucide-react';
 import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
   { items: [
     { to: '/', label: 'میز کار', icon: LayoutDashboard },
     { to: '/dashboards', label: 'داشبوردها', icon: LayoutGrid, perms: ['dashboards.view'] },
+    { to: '/studio', label: 'استودیو داشبورد', icon: Sparkles, perms: ['studio.use'] },
   ] },
   { title: 'داده', items: [
     { to: '/connections', label: 'اتصال‌ها', icon: Database, perms: ['connections.view'] },

@@ -11,6 +11,8 @@ import { ShieldAlert } from 'lucide-react';
 import LoginPage from '@/pages/Login';
 import ChangePasswordPage from '@/pages/ChangePassword';
 import OverviewPage from '@/pages/Overview';
+import StudioPage from '@/pages/Studio';
+import StudioEditPage from '@/pages/StudioEdit';
 import DashboardsPage from '@/pages/Dashboards';
 import DashboardViewPage from '@/pages/DashboardView';
 import DashboardManagePage from '@/pages/DashboardManage';
@@ -66,6 +68,8 @@ function App() {
         <Route path="admin/audit" element={<Guard perms={['audit.view']}><AuditPage /></Guard>} />
         <Route path="admin/settings" element={<Guard perms={['settings.manage']}><SettingsPage /></Guard>} />
         <Route path="profile" element={<ProfilePage />} />
+        <Route path="studio" element={<Guard perms={['studio.use']}><StudioPage /></Guard>} />
+        <Route path="studio/:id" element={<Guard perms={['studio.use']}><StudioEditPage /></Guard>} />
         <Route path="kit" element={<Guard perms={['dashboards.upload', 'dashboards.bind', 'datasets.manage']} any><KitPage /></Guard>} />
         <Route path="*" element={<EmptyState title="صفحه پیدا نشد" description="نشانی را بررسی کنید یا از منوی کناری یک بخش را انتخاب کنید." />} />
       </Route>

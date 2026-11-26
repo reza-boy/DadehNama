@@ -32,12 +32,13 @@ export function dashboardAccess(user, d) {
     if (match && (e.level === 'edit' || !level)) level = e.level;
   }
   if (level === 'edit') return 'edit';
+  if (d.review_state === 'pending' && can(user, 'dashboards.approve')) return 'review';
   if (d.status !== 'published') return null;
   if (level === 'view' || d.visibility === 'organization') return 'view';
   return null;
 }
 
-function loadDashboard(id) {
+export function loadDashboard(id) {
   const d = one('SELECT * FROM dashboards WHERE id = ?', id);
   if (!d) throw notFound('داشبورد یافت نشد');
   return d;
@@ -49,7 +50,7 @@ function need(user, d, level) {
   return a;
 }
 
-function currentVersion(d, version) {
+export function currentVersion(d, version) {
   const v = one('SELECT * FROM dashboard_versions WHERE dashboard_id = ? AND version = ?', d.id, version ?? d.current_version);
   if (!v) throw notFound('نسخه داشبورد یافت نشد');
   return { ...v, manifest: parseJSON(v.manifest, { datasets: [], filters: [] }), warnings: parseJSON(v.warnings, []), files: parseJSON(v.files, []) };
@@ -79,7 +80,7 @@ export function checkBindings(d, manifest) {
   });
 }
 
-function serialize(d, user, { detail = false } = {}) {
+export function serialize(d, user, { detail = false } = {}) {
   const owner = one('SELECT id, full_name AS fullName, username FROM users WHERE id = ?', d.owner_id);
   const v = d.current_version ? one('SELECT version, has_thumbnail, manifest, created_at FROM dashboard_versions WHERE dashboard_id = ? AND version = ?', d.id, d.current_version) : null;
   const manifest = v ? parseJSON(v.manifest, { datasets: [], filters: [] }) : { datasets: [], filters: [] };
@@ -89,6 +90,7 @@ function serialize(d, user, { detail = false } = {}) {
     status: d.status, visibility: d.visibility, currentVersion: d.current_version, refreshInterval: d.refresh_interval,
     viewCount: d.view_count, publishedAt: d.published_at, createdAt: d.created_at, updatedAt: d.updated_at,
     owner, access, hasThumbnail: !!v?.has_thumbnail,
+    origin: d.origin, reviewState: d.review_state, reviewNote: d.review_note, publishedVersion: d.published_version, submittedAt: d.submitted_at,
     favorite: !!one('SELECT 1 x FROM favorites WHERE user_id = ? AND dashboard_id = ?', user.id, d.id),
     datasetCount: manifest.datasets.length,
     boundCount: Object.keys(bindingMap(d.id)).filter((k) => manifest.datasets.some((s) => s.key === k)).length,
@@ -104,7 +106,7 @@ function serialize(d, user, { detail = false } = {}) {
   return out;
 }
 
-function storeVersion(d, bundle, userId, notes) {
+export function storeVersion(d, bundle, userId, notes) {
   const version = (one('SELECT MAX(version) v FROM dashboard_versions WHERE dashboard_id = ?', d.id).v || 0) + 1;
   const files = writeBundle(d.id, version, bundle);
   run('INSERT INTO dashboard_versions (dashboard_id, version, manifest, entry, files, size, warnings, has_thumbnail, notes, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -113,10 +115,11 @@ function storeVersion(d, bundle, userId, notes) {
 }
 
 /** After a new version: keep it published only if every dataset slot is still bound. */
-function afterVersionChange(d, version) {
+export function afterVersionChange(d, version) {
   const v = currentVersion(d, version);
   const unbound = checkBindings(d, v.manifest).filter((b) => b.status === 'unbound' || b.status === 'mismatch');
-  const status = d.status === 'published' && unbound.length ? 'draft' : d.status;
+  // studio dashboards keep serving their approved version, so a work-in-progress version never unpublishes them
+  const status = d.status === 'published' && unbound.length && d.origin !== 'studio' ? 'draft' : d.status;
   run("UPDATE dashboards SET current_version = ?, status = ?, refresh_interval = COALESCE(NULLIF(?, 0), refresh_interval), updated_at = datetime('now') WHERE id = ?",
     version, status, v.manifest.refreshInterval || 0, d.id);
   return { unpublished: status !== d.status };
@@ -228,9 +231,10 @@ dashboards.post('/:id/publish', requirePerm('dashboards.publish'), (req, res) =>
   const d = loadDashboard(req.params.id);
   need(req.user, d, 'edit');
   if (!d.current_version) throw badRequest('داشبورد هیچ نسخه‌ای ندارد');
+  if (d.origin === 'studio' && !can(req.user, 'dashboards.approve')) throw forbidden('داشبوردهای استودیو پس از تایید مدیر منتشر می‌شوند؛ از «ارسال برای انتشار» استفاده کنید');
   const problems = checkBindings(d, currentVersion(d).manifest).filter((b) => b.status === 'unbound' || b.status === 'mismatch');
   if (problems.length) throw badRequest(`قبل از انتشار همه دیتاست‌ها را متصل کنید: ${problems.map((p) => p.label).join('، ')}`);
-  run("UPDATE dashboards SET status = 'published', published_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", d.id);
+  run("UPDATE dashboards SET status = 'published', published_version = current_version, review_state = NULL, published_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", d.id);
   audit(req, 'dashboard.published', 'dashboard', d.id, { version: d.current_version });
   res.json({ dashboard: serialize(loadDashboard(d.id), req.user, { detail: true }) });
 });
@@ -272,7 +276,10 @@ dashboards.get('/:id/thumbnail', requirePerm('dashboards.view'), (req, res) => {
 dashboards.get('/:id/view', requirePerm('dashboards.view'), (req, res) => {
   const d = loadDashboard(req.params.id);
   const access = need(req.user, d, 'view');
-  const version = req.query.version && access === 'edit' ? Number(req.query.version) : d.current_version;
+  // Studio dashboards: viewers always get the approved version; editors and reviewers can preview newer ones.
+  const canPreview = access === 'edit' || access === 'review';
+  const live = d.origin === 'studio' && d.published_version ? d.published_version : d.current_version;
+  const version = req.query.version && canPreview ? Number(req.query.version) : canPreview ? d.current_version : live;
   const v = currentVersion(d, version);
   if (!req.query.version) {
     run('UPDATE dashboards SET view_count = view_count + 1 WHERE id = ?', d.id);

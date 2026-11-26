@@ -1,6 +1,7 @@
 /** Catalog of system permissions, grouped for the permission matrix UI. */
 export const PERMISSION_GROUPS = [
-  { key: 'dashboards', perms: ['dashboards.view', 'dashboards.upload', 'dashboards.bind', 'dashboards.publish', 'dashboards.delete', 'dashboards.admin'] },
+  { key: 'dashboards', perms: ['dashboards.view', 'dashboards.upload', 'dashboards.bind', 'dashboards.publish', 'dashboards.delete', 'dashboards.admin', 'dashboards.approve'] },
+  { key: 'studio', perms: ['studio.use'] },
   { key: 'datasets', perms: ['datasets.view', 'datasets.manage', 'datasets.bypass_rls'] },
   { key: 'connections', perms: ['connections.view', 'connections.manage'] },
   { key: 'etl', perms: ['etl.view', 'etl.manage', 'etl.run'] },
@@ -18,7 +19,7 @@ export const DEFAULT_ROLES = [
   },
   {
     name: 'سازنده داشبورد', key: 'builder', description: 'آپلود داشبورد، اتصال به دیتاست و انتشار',
-    permissions: ['dashboards.view', 'dashboards.upload', 'dashboards.bind', 'dashboards.publish', 'dashboards.delete', 'datasets.view', 'etl.view'],
+    permissions: ['dashboards.view', 'dashboards.upload', 'dashboards.bind', 'dashboards.publish', 'dashboards.delete', 'datasets.view', 'etl.view', 'studio.use'],
   },
   { name: 'بیننده', key: 'viewer', description: 'فقط مشاهده داشبوردهای منتشرشده و به‌اشتراک‌گذاشته‌شده', permissions: ['dashboards.view'] },
 ];

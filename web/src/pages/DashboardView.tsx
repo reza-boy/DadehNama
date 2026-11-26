@@ -65,6 +65,7 @@ export default function DashboardViewPage() {
   const { id } = useParams();
   const [sp] = useSearchParams();
   const kiosk = sp.get('kiosk') === '1';
+  const embed = sp.get('embed') === '1'; // inside the studio preview: no navigation chrome
   const previewVersion = sp.get('version');
   const { theme, setTheme, appName, branding } = useAuth();
   const accent = accentTone(branding.accent, theme).brand;
@@ -173,13 +174,13 @@ export default function DashboardViewPage() {
       {!kiosk && (
         <header className="border-b border-border bg-card/60 px-4 py-3">
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="ghost" size="icon" aria-label="بازگشت به داشبوردها" onClick={() => history.length > 1 ? history.back() : (location.href = '/dashboards')}><ArrowRight className="size-5" /></Button>
+            {!embed && <Button variant="ghost" size="icon" aria-label="بازگشت به داشبوردها" onClick={() => history.length > 1 ? history.back() : (location.href = '/dashboards')}><ArrowRight className="size-5" /></Button>}
             <div className="min-w-0 flex-1">
               {view ? (
                 <div className="flex flex-wrap items-center gap-x-3">
                   <h1 className="truncate text-lg font-semibold">{view.dashboard.title}</h1>
-                  {view.dashboard.status !== 'published' && <Badge variant="warning">پیش‌نویس</Badge>}
-                  {previewVersion && <Badge variant="brand">پیش‌نمایش نسخه {fa(previewVersion)}</Badge>}
+                  {view.dashboard.status !== 'published' && !embed && <Badge variant="warning">پیش‌نویس</Badge>}
+                  {previewVersion && !embed && <Badge variant="brand">پیش‌نمایش نسخه {fa(previewVersion)}</Badge>}
                 </div>
               ) : <Skeleton className="h-7 w-64" />}
             </div>
@@ -193,7 +194,7 @@ export default function DashboardViewPage() {
             <Button variant="ghost" size="icon" aria-label={fullscreen ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'} onClick={() => (document.fullscreenElement ? document.exitFullscreen() : shell.current?.requestFullscreen())}>
               {fullscreen ? <Minimize2 className="size-5" strokeWidth={1.5} /> : <Maximize2 className="size-5" strokeWidth={1.5} />}
             </Button>
-            {view?.dashboard.access === 'edit' && <Button variant="secondary" size="sm" onClick={() => (location.href = `/dashboards/${id}`)}><Settings2 className="size-4" />مدیریت</Button>}
+            {view?.dashboard.access === 'edit' && !embed && <Button variant="secondary" size="sm" onClick={() => (location.href = `/dashboards/${id}`)}><Settings2 className="size-4" />مدیریت</Button>}
           </div>
           {defs.length > 0 && (
             <div className="mt-3 flex flex-wrap items-end gap-3" role="group" aria-label="فیلترها">

@@ -7,6 +7,7 @@ export const PERMISSION_GROUP_LABELS: Record<string, string> = {
   etl: 'پایپ‌لاین‌های ETL',
   users: 'کاربران',
   roles: 'نقش‌ها و مجوزها',
+  studio: 'استودیو داشبورد',
   system: 'سیستم',
 };
 
@@ -17,6 +18,8 @@ export const PERMISSION_LABELS: Record<string, { label: string; hint: string }> 
   'dashboards.publish': { label: 'انتشار داشبورد', hint: 'منتشر یا از انتشار خارج کردن داشبورد' },
   'dashboards.delete': { label: 'حذف داشبورد', hint: 'حذف داشبوردهایی که مالکشان است' },
   'dashboards.admin': { label: 'مدیریت همه داشبوردها', hint: 'دسترسی ویرایش به همه داشبوردها، حتی پیش‌نویس دیگران' },
+  'dashboards.approve': { label: 'تایید انتشار', hint: 'بررسی، تایید یا رد درخواست‌های انتشار داشبوردهای استودیو' },
+  'studio.use': { label: 'ساخت داشبورد در استودیو', hint: 'ساخت و ویرایش داشبورد با هوش مصنوعی روی دیتاست‌های مجاز و ارسال برای انتشار' },
   'datasets.view': { label: 'مشاهده دیتاست', hint: 'دیدن فهرست دیتاست‌ها و اجرای آزمایشی' },
   'datasets.manage': { label: 'مدیریت دیتاست', hint: 'ساخت، ویرایش و حذف دیتاست و نوشتن کوئری' },
   'datasets.bypass_rls': { label: 'عبور از امنیت سطح سطر', hint: 'دیدن همه سطرها بدون اعمال فیلتر امنیتی کاربر' },
@@ -76,6 +79,12 @@ export const AUDIT_LABELS: Record<string, string> = {
   'file.deleted': 'حذف فایل داده',
   'settings.updated': 'تغییر تنظیمات',
   'settings.logo_updated': 'بارگذاری لوگو',
+  'studio.created': 'ساخت داشبورد در استودیو',
+  'studio.generated': 'بازسازی با هوش مصنوعی',
+  'studio.edited': 'ویرایش کد در استودیو',
+  'studio.submitted': 'درخواست انتشار',
+  'studio.approved': 'تایید انتشار',
+  'studio.rejected': 'رد درخواست انتشار',
   'settings.logo_removed': 'حذف لوگو',
 };
 

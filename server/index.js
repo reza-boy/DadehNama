@@ -13,6 +13,7 @@ import { authenticate } from './auth/session.js';
 import { hostedHandler } from './hosting/serve.js';
 import { startScheduler } from './etl/runner.js';
 import { publicAuth, auth } from './routes/auth.js';
+import { studio } from './routes/studio.js';
 import { users } from './routes/users.js';
 import { roles } from './routes/roles.js';
 import { connections } from './routes/connections.js';
@@ -91,6 +92,7 @@ export async function createApp() {
   api.use('/connections', connections);
   api.use('/datasets', datasets);
   api.use('/dashboards', dashboards);
+  api.use('/studio', studio);
   api.use('/etl', etl);
   api.use('/system', system);
   api.use('/monitoring/client-errors', clientErrors);

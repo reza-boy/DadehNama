@@ -1,5 +1,7 @@
 import * as React from 'react';
-import { Save, Upload, Trash2, Check, Moon, Sun } from 'lucide-react';
+import { Save, Upload, Trash2, Check, Moon, Sun, Bot, KeyRound } from 'lucide-react';
+import { Select } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 import { get, patch, upload, del } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { ACCENTS, DEFAULT_BRANDING, accentTone, type Branding } from '@/lib/branding';
@@ -61,6 +63,7 @@ export default function SettingsPage() {
   const [busy, setBusy] = React.useState(false);
   const [previewMode, setPreviewMode] = React.useState<'light' | 'dark'>(theme);
   const fileRef = React.useRef<HTMLInputElement>(null);
+  const [apiKey, setApiKey] = React.useState('');
   React.useEffect(() => { if (data) setF(data.settings); }, [data]);
   if (loading || !f) return error ? <ErrorBox error={error} /> : <LoadingBlock rows={4} />;
   const num = (k: string) => ({ value: String(f[k]), onChange: (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: Number(e.target.value) }) });
@@ -69,8 +72,9 @@ export default function SettingsPage() {
   const save = async () => {
     setSaveError(null); setBusy(true);
     try {
-      const { logo, ...body } = f;
-      const r = await patch('/system/settings', body);
+      const { logo, aiApiKeySet, aiStatus, ...body } = f;
+      const r = await patch('/system/settings', { ...body, ...(apiKey ? { aiApiKey: apiKey } : {}) });
+      setApiKey('');
       setF(r.settings);
       setBranding(brandingOf(r.settings));
       toast({ title: 'تنظیمات ذخیره شد', variant: 'success' });
@@ -169,6 +173,41 @@ export default function SettingsPage() {
               <Field label="متن معرفی" htmlFor="lx"><Textarea id="lx" maxLength={300} showCount rows={3} value={f.loginText} onChange={set('loginText')} /></Field>
               <Field label="راه ارتباط با پشتیبانی (اختیاری)" htmlFor="sp" hint="زیر فرم ورود نمایش داده می‌شود؛ مثلاً «پشتیبانی: واحد فناوری اطلاعات، داخلی ۲۴۵۰»">
                 <Input id="sp" maxLength={160} value={f.supportText} onChange={set('supportText')} />
+              </Field>
+            </div>
+          </SectionCard>
+
+          <SectionCard title={<span className="flex items-center gap-2"><Bot className="size-4" />هوش مصنوعی (استودیو داشبورد)</span>}
+            description="سرویسی که در استودیو داشبورد را از روی داده‌های انتخابی کاربر می‌سازد. تا وقتی وصل نشده، سازنده داخلی قالب پایه را می‌سازد."
+            actions={<Badge variant={f.aiStatus?.provider === 'template' ? 'secondary' : f.aiStatus?.ready ? 'success' : 'warning'}>{f.aiStatus?.provider === 'template' ? 'سازنده داخلی' : f.aiStatus?.ready ? 'آماده' : 'ناقص'}</Badge>}>
+            <div className="space-y-4">
+              <Field label="سرویس"><Select aria-label="سرویس هوش مصنوعی" value={f.aiProvider} onChange={(e) => setF({ ...f, aiProvider: e.target.value })}
+                options={[{ value: 'template', label: 'سازنده داخلی (بدون هوش مصنوعی)' }, { value: 'openai_compatible', label: 'سرویس سازگار با OpenAI (OpenAI، Azure، vLLM، Ollama، LiteLLM…)' }]} /></Field>
+              {f.aiProvider === 'openai_compatible' && (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="آدرس API" htmlFor="ai-url" hint="مثلاً https://api.openai.com/v1 یا آدرس سرور داخلی"><Input id="ai-url" dir="ltr" value={f.aiBaseUrl} onChange={set('aiBaseUrl')} placeholder="https://…/v1" /></Field>
+                    <Field label="مدل" htmlFor="ai-model"><Input id="ai-model" dir="ltr" value={f.aiModel} onChange={set('aiModel')} placeholder="مثلاً gpt-4o یا qwen2.5-coder" /></Field>
+                  </div>
+                  <Field label="کلید API" htmlFor="ai-key" hint="رمزنگاری‌شده ذخیره می‌شود و هرگز نمایش داده نمی‌شود.">
+                    <div className="flex gap-2">
+                      <Input id="ai-key" dir="ltr" type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={f.aiApiKeySet ? '•••••••• (تنظیم شده؛ برای تغییر کلید تازه وارد کنید)' : 'کلید را وارد کنید'} startAddon={<KeyRound className="size-4" />} />
+                      {f.aiApiKeySet && <Button variant="ghost" size="sm" className="h-10" onClick={async () => { const r = await patch('/system/settings', { aiApiKey: '' }); setF(r.settings); }}>حذف کلید</Button>}
+                    </div>
+                  </Field>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="حداکثر زمان پاسخ (ثانیه)" htmlFor="ai-to"><Input id="ai-to" dir="ltr" type="number" min={10} max={600} {...num('aiTimeoutSec')} /></Field>
+                  </div>
+                  <label className="flex items-center justify-between gap-3 text-sm">
+                    <span>ارسال چند سطر نمونه از داده به هوش مصنوعی
+                      <span className="block text-xs leading-6 text-muted-foreground">خاموش (پیشنهادی): فقط نام و نوع ستون‌ها فرستاده می‌شود و داده واقعی از سازمان خارج نمی‌شود.</span>
+                    </span>
+                    <Switch checked={!!f.aiSendSamples} onCheckedChange={(v) => setF({ ...f, aiSendSamples: v })} aria-label="ارسال داده نمونه" />
+                  </label>
+                </>
+              )}
+              <Field label="دستورالعمل سازمانی برای هوش مصنوعی (اختیاری)" htmlFor="ai-ins" hint="به همه درخواست‌ها اضافه می‌شود؛ مثلاً «اعداد ریالی را به میلیارد ریال نمایش بده».">
+                <Textarea id="ai-ins" rows={3} maxLength={2000} value={f.aiInstructions} onChange={set('aiInstructions')} />
               </Field>
             </div>
           </SectionCard>

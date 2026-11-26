@@ -261,6 +261,30 @@ const migrations = [
   `UPDATE settings SET value = '"رصد هوشمند داده"' WHERE key = 'orgName' AND value IN ('"سامانه داشبورد سازمانی"', '"سامانه هوشمند داشبورد"');`,
   // 6: remember whether a user picked a theme, so the admin's default theme applies to everyone else
   `ALTER TABLE users ADD COLUMN theme_chosen INTEGER NOT NULL DEFAULT 0;`,
+  // 7: dashboard studio (AI-assisted building) and the publish-review workflow
+  `ALTER TABLE dashboards ADD COLUMN origin TEXT NOT NULL DEFAULT 'upload';
+   ALTER TABLE dashboards ADD COLUMN studio TEXT;
+   ALTER TABLE dashboards ADD COLUMN review_state TEXT;
+   ALTER TABLE dashboards ADD COLUMN published_version INTEGER;
+   ALTER TABLE dashboards ADD COLUMN review_note TEXT;
+   ALTER TABLE dashboards ADD COLUMN submitted_at TEXT;
+   ALTER TABLE dashboards ADD COLUMN submitted_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+   ALTER TABLE dashboards ADD COLUMN reviewed_at TEXT;
+   ALTER TABLE dashboards ADD COLUMN reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+   CREATE TABLE studio_prompts (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     kind TEXT NOT NULL,
+     prompt TEXT,
+     provider TEXT,
+     note TEXT,
+     version INTEGER,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE INDEX idx_studio_prompts ON studio_prompts(dashboard_id, id);
+   UPDATE roles SET permissions = json_insert(json_insert(permissions, '$[#]', 'studio.use'), '$[#]', 'dashboards.approve') WHERE is_system = 2;
+   UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'studio.use') WHERE name = 'سازنده داشبورد' AND is_system = 1 AND permissions NOT LIKE '%studio.use%';`,
 ];
 
 export function migrate() {
@@ -306,6 +330,14 @@ const DEFAULT_SETTINGS = {
   accentButtons: false,
   defaultTheme: 'dark',
   logo: null,
+  // AI service for the dashboard studio (Settings → هوش مصنوعی)
+  aiProvider: 'template',
+  aiBaseUrl: '',
+  aiModel: '',
+  aiApiKey: null,
+  aiSendSamples: false,
+  aiInstructions: '',
+  aiTimeoutSec: 120,
   logRetentionDays: 30,
   healthCheckMinutes: 5,
   slowQueryMs: 3000,

@@ -6,6 +6,8 @@ import { requirePerm, requireAnyPerm, can } from '../auth/session.js';
 import { dashboardAccess } from './dashboards.js';
 import multer from 'multer';
 import { ACCENTS, LOGO_MAX_BYTES, sniffLogo, saveLogo, removeLogo } from '../lib/branding.js';
+import { AI_PROVIDERS, aiStatus } from '../ai/index.js';
+import { encrypt } from '../lib/crypto.js';
 
 export const system = Router();
 
@@ -26,7 +28,13 @@ system.get('/audit', requirePerm('audit.view'), (req, res) => {
   res.json({ total, page, size, entries: rows, actions: all('SELECT DISTINCT action FROM audit_log ORDER BY action').map((r) => r.action) });
 });
 
-system.get('/settings', requirePerm('settings.manage'), (_req, res) => res.json({ settings: getSettings() }));
+/** Settings for the admin UI; secrets are reduced to «is set». */
+export function settingsView() {
+  const { aiApiKey, ...s } = getSettings();
+  return { ...s, aiApiKeySet: !!aiApiKey, aiStatus: aiStatus() };
+}
+
+system.get('/settings', requirePerm('settings.manage'), (_req, res) => res.json({ settings: settingsView() }));
 
 system.patch('/settings', requirePerm('settings.manage'), (req, res) => {
   const b = req.body || {};
@@ -55,10 +63,22 @@ system.patch('/settings', requirePerm('settings.manage'), (req, res) => {
   if (b.accent !== undefined) { if (!ACCENTS.includes(b.accent)) throw badRequest('رنگ انتخاب‌شده معتبر نیست'); patch.accent = b.accent; }
   if (b.accentButtons !== undefined) patch.accentButtons = !!b.accentButtons;
   if (b.defaultTheme !== undefined) patch.defaultTheme = b.defaultTheme === 'light' ? 'light' : 'dark';
+  if (b.aiProvider !== undefined) { if (!AI_PROVIDERS.includes(b.aiProvider)) throw badRequest('سرویس هوش مصنوعی نامعتبر است'); patch.aiProvider = b.aiProvider; }
+  if (b.aiBaseUrl !== undefined) {
+    const u = String(b.aiBaseUrl || '').trim();
+    if (u && !/^https?:\/\/[^\s]+$/i.test(u)) throw badRequest('آدرس سرویس هوش مصنوعی باید با http:// یا https:// شروع شود');
+    patch.aiBaseUrl = u.slice(0, 300);
+  }
+  text('aiModel', 120);
+  text('aiInstructions', 2000);
+  if (b.aiSendSamples !== undefined) patch.aiSendSamples = !!b.aiSendSamples;
+  num('aiTimeoutSec', 10, 600);
+  // The key is write-only: stored encrypted, never returned. Empty string clears it; omitted keeps it.
+  if (b.aiApiKey !== undefined) patch.aiApiKey = b.aiApiKey ? encrypt({ apiKey: String(b.aiApiKey).trim() }) : null;
   if (b.defaultLocale !== undefined) patch.defaultLocale = b.defaultLocale === 'en' ? 'en' : 'fa';
   setSettings(patch);
-  audit(req, 'settings.updated', 'settings', null, patch);
-  res.json({ settings: getSettings() });
+  audit(req, 'settings.updated', 'settings', null, { ...patch, aiApiKey: patch.aiApiKey === undefined ? undefined : patch.aiApiKey ? '(تنظیم شد)' : '(حذف شد)' });
+  res.json({ settings: settingsView() });
 });
 
 const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: LOGO_MAX_BYTES, files: 1 } });
@@ -72,14 +92,14 @@ system.post('/branding/logo', requirePerm('settings.manage'), (req, res, next) =
   const logo = saveLogo(req.file.buffer, ext);
   setSettings({ logo });
   audit(req, 'settings.logo_updated', 'settings', null, { type: ext, bytes: req.file.size });
-  res.json({ settings: getSettings() });
+  res.json({ settings: settingsView() });
 });
 
 system.delete('/branding/logo', requirePerm('settings.manage'), (req, res) => {
   removeLogo();
   setSettings({ logo: null });
   audit(req, 'settings.logo_removed', 'settings', null);
-  res.json({ settings: getSettings() });
+  res.json({ settings: settingsView() });
 });
 
 system.get('/notifications', (req, res) => {

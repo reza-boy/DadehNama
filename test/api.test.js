@@ -301,3 +301,95 @@ test('branding: logo upload is sniffed and served inert; palette, login texts an
   assert.equal((await client().get('/api/auth/config')).body.logoUrl, null);
   await a.patch('/api/system/settings', { accent: 'amber', accentButtons: false, defaultTheme: 'dark', supportText: '' });
 });
+
+test('studio: builder generates from shared datasets, previews, edits, submits; approver publishes; live version stays approved', async () => {
+  const a = await adminClient();
+  const { c: b, id: builderId } = await makeUser('studio_builder', 'سازنده داشبورد');
+  const { c: viewer } = await makeUser('studio_viewer', 'بیننده');
+  const dsList = (await a.get('/api/datasets')).body.datasets;
+  const kpis = dsList.find((d) => d.name.includes('شاخص'));
+  const byRegion = dsList.find((d) => d.name.includes('منطقه'));
+  // datasets are open until restricted; once shared with someone else only, the builder cannot use it
+  const viewerId = (await a.get('/api/users')).body.users.find((u) => u.username === 'studio_viewer').id;
+  await a.put(`/api/datasets/${kpis.id}/access`, { entries: [{ principal_type: 'user', principal_id: viewerId, level: 'view' }] });
+  assert.equal((await b.post('/api/studio/projects', { title: 'x', datasetIds: [kpis.id] })).status, 403);
+  for (const ds of [kpis, byRegion]) await a.put(`/api/datasets/${ds.id}/access`, { entries: [{ principal_type: 'user', principal_id: builderId, level: 'view' }] });
+  const usable = (await b.get('/api/studio/datasets')).body.datasets.map((d) => d.id);
+  assert.ok(usable.includes(kpis.id) && usable.includes(byRegion.id));
+  // viewers have no studio
+  assert.equal((await viewer.get('/api/studio/projects')).status, 403);
+
+  const created = await b.post('/api/studio/projects', { title: 'فروش منطقه‌ای', datasetIds: [kpis.id, byRegion.id], prompt: 'یک داشبورد ساده' });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const id = created.body.dashboard.id;
+  assert.equal(created.body.ai.provider, 'template');
+  assert.match(created.body.source, /application\/prism-manifest/);
+  assert.ok(created.body.dashboard.bindings.every((x) => x.status === 'ok'), JSON.stringify(created.body.dashboard.bindings));
+  // live data through the normal bridge
+  const data = await b.post(`/api/dashboards/${id}/data`, { key: `d${kpis.id}`, params: {} });
+  assert.equal(data.status, 200); assert.ok(data.body.rows.length);
+
+  // builders cannot publish studio dashboards directly
+  assert.equal((await b.post(`/api/dashboards/${id}/publish`)).status, 403);
+  // manual edit -> new version
+  const edited = await b.put(`/api/studio/projects/${id}/source`, { html: created.body.source.replace('<main class="grid">', '<main class="grid"><h1>فروش</h1>'), notes: 'عنوان' });
+  assert.equal(edited.status, 200); assert.equal(edited.body.dashboard.currentVersion, 2);
+  assert.equal((await b.put(`/api/studio/projects/${id}/source`, { html: '<html>bad' })).status, 400);
+
+  // submit -> admin sees it in the queue and can preview; viewer cannot
+  assert.equal((await b.post(`/api/studio/projects/${id}/submit`, { message: 'لطفاً بررسی شود', visibility: 'organization' })).status, 200);
+  const queue = (await a.get('/api/studio/reviews')).body.reviews;
+  assert.ok(queue.some((r) => r.id === id));
+  assert.equal((await viewer.get(`/api/dashboards/${id}/view`)).status, 403);
+  assert.equal((await a.post(`/api/studio/projects/${id}/reject`, {})).status, 400); // reason required
+  assert.equal((await a.post(`/api/studio/projects/${id}/reject`, { note: 'رنگ نمودار را اصلاح کنید' })).status, 200);
+  assert.equal((await b.get(`/api/studio/projects/${id}`)).body.dashboard.reviewState, 'rejected');
+  await b.post(`/api/studio/projects/${id}/submit`, { visibility: 'organization' });
+  const approved = await a.post(`/api/studio/projects/${id}/approve`, { note: 'عالی' });
+  assert.equal(approved.status, 200);
+  assert.equal(approved.body.dashboard.status, 'published');
+  assert.equal(approved.body.dashboard.publishedVersion, 2);
+  // viewer now sees version 2; builder keeps editing (v3) but viewer still gets v2 until approved again
+  assert.equal((await viewer.get(`/api/dashboards/${id}/view`)).body.dashboard.version, 2);
+  await b.post(`/api/studio/projects/${id}/generate`, { prompt: 'نمودار میله‌ای را خطی کن' });
+  assert.equal((await viewer.get(`/api/dashboards/${id}/view`)).body.dashboard.version, 2);
+  assert.equal((await b.get(`/api/dashboards/${id}/view`)).body.dashboard.version, 3);
+  const notes = (await b.get('/api/system/notifications')).body.notifications;
+  assert.ok(notes.some((n) => n.title.includes('منتشر شد')));
+  // AI settings: key is write-only
+  const s = await a.patch('/api/system/settings', { aiProvider: 'openai_compatible', aiBaseUrl: 'https://llm.example.com/v1', aiModel: 'm', aiApiKey: 'sk-secret' });
+  assert.equal(s.body.settings.aiApiKeySet, true);
+  assert.ok(!JSON.stringify(s.body).includes('sk-secret'));
+  await a.patch('/api/system/settings', { aiProvider: 'template', aiApiKey: '' });
+});
+
+test('studio: OpenAI-compatible provider is called with schema only (no rows unless allowed) and its HTML becomes a version', async () => {
+  const http = await import('node:http');
+  let seen = null;
+  const fake = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      seen = { auth: req.headers.authorization, url: req.url, body: JSON.parse(body) };
+      const keys = [...seen.body.messages[0].content.matchAll(/\b(d\d+)\b/g)].map((m) => m[1]);
+      const html = `<!doctype html><html lang="fa" dir="rtl"><head><script src="/vendor/prism-sdk.js"></script>
+<script type="application/prism-manifest">{"name":"AI","datasets":[{"key":"${keys[0]}","label":"x","columns":[]}]}</script></head><body>ok</body></html>`;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ message: { content: 'Here you go:\n```html\n' + html + '\n```' } }], usage: { total_tokens: 42 } }));
+    });
+  });
+  await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+  const a = await adminClient();
+  await a.patch('/api/system/settings', { aiProvider: 'openai_compatible', aiBaseUrl: `http://127.0.0.1:${fake.address().port}/v1`, aiModel: 'test-model', aiApiKey: 'sk-test', aiSendSamples: false });
+  const ds = (await a.get('/api/studio/datasets')).body.datasets[0];
+  const r = await a.post('/api/studio/projects', { title: 'AI', datasetIds: [ds.id], prompt: 'داشبورد بساز' });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(seen.url, '/v1/chat/completions');
+  assert.equal(seen.auth, 'Bearer sk-test');
+  assert.equal(seen.body.model, 'test-model');
+  assert.ok(!seen.body.messages[1].content.includes('"sample"'), 'no sample rows without permission');
+  assert.match(r.body.source, /<body>ok<\/body>/);
+  assert.equal(r.body.history[0].provider, 'openai_compatible');
+  fake.close();
+  await a.patch('/api/system/settings', { aiProvider: 'template', aiApiKey: '' });
+});
