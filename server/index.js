@@ -14,6 +14,7 @@ import { hostedHandler } from './hosting/serve.js';
 import { startScheduler } from './etl/runner.js';
 import { publicAuth, auth } from './routes/auth.js';
 import { studio } from './routes/studio.js';
+import { aiPackZip } from './kit/aipack.js';
 import { users } from './routes/users.js';
 import { roles } from './routes/roles.js';
 import { connections } from './routes/connections.js';
@@ -105,6 +106,7 @@ export async function createApp() {
     res.type('text/markdown; charset=utf-8').send(fs.readFileSync(file, 'utf8'));
   });
   api.get('/kit/sample.zip', (_req, res) => res.attachment('prism-sample-dashboard.zip').type('application/zip').send(sampleDashboardZip()));
+  api.get('/kit/ai-pack.zip', (_req, res) => res.attachment('dashboard-ai-pack.zip').type('application/zip').send(aiPackZip()));
   api.get('/kit/prism-sdk.js', (_req, res) => res.attachment('prism-sdk.js').sendFile(path.join(config.root, 'sdk', 'prism-sdk.js')));
   api.use((_req, _res, next) => next(new HttpError(404, 'مسیر API یافت نشد')));
   app.use('/api', api);

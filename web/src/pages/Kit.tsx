@@ -35,6 +35,7 @@ export default function KitPage() {
     <>
       <PageHeader title="راهنمای ساخت داشبورد" description="استاندارد، SDK و ابزارهایی که تیم‌ها برای ساخت داشبورد با هوش مصنوعی و آپلود آن در سامانه لازم دارند."
         actions={<>
+          <Button onClick={() => download('/api/kit/ai-pack.zip')}><Bot className="size-4" />بسته هوش مصنوعی سازندگان</Button>
           <Button variant="secondary" onClick={() => download('/api/kit/sample.zip')}><Download className="size-4" />داشبورد نمونه (ZIP)</Button>
           <Button variant="outline" onClick={() => download('/api/kit/prism-sdk.js')}><Download className="size-4" />prism-sdk.js</Button>
         </>} />
