@@ -36,7 +36,7 @@ DATA (most important)
   </script>
   - dataset keys and column names: lowercase latin snake_case.
   - Give each dataset 5-20 realistic "sample" rows so the file works when opened locally (mock mode).
-  - filter types: select | multiselect | text | number | date | daterange. Filter values are sent to datasets as params with the same key.
+  - filter types: select | multiselect | text | number | date | daterange | jalali_year | jalali_quarter | jalali_month. Filter values are sent to datasets as params with the same key. Dates are always Gregorian ISO strings (the platform shows a Persian/Jalali calendar UI). Jalali period values look like 1404, 1404-3, 1404-07 (default may be "current" or "previous"); do NOT convert calendars in the dashboard — let the dataset use {{key.from}} / {{key.end}}.
 - Prefer small, pre-aggregated datasets (one per chart) over one raw table aggregated in the browser.
 
 SDK LIFECYCLE

@@ -62,7 +62,7 @@ my-dashboard.zip
 
 - `<html lang="fa" dir="rtl">` و فونت `Vazirmatn`. هرگز `letter-spacing` روی متن فارسی نگذارید.
 - اعداد نمایشی فارسی باشند: `Prism.format.number()`، `toman()`، `percent()`، `compact()`.
-- تاریخ‌ها شمسی نمایش داده شوند: `Prism.format.date()` و `Prism.format.month()`. داده در دیتاست به صورت ISO میلادی (`2026-03-21`) می‌آید.
+- تاریخ‌ها شمسی نمایش داده شوند: `Prism.format.date()` و `Prism.format.month()`. داده در دیتاست به صورت ISO میلادی (`2026-03-21`) می‌آید. برای فیلتر ماه/فصل/سال شمسی از فیلترهای `jalali_month`، `jalali_quarter` و `jalali_year` استفاده کنید (جزئیات در manifest.md)؛ تبدیل تقویم را در داشبورد انجام ندهید.
 - مبلغ‌ها به **تومان** و واحد بعد از عدد.
 - از CSS منطقی استفاده کنید (`margin-inline-start` به جای `margin-left`).
 - تم روشن و تیره: SDK روی `<html>` ویژگی `data-theme="light|dark"` می‌گذارد؛ رنگ‌ها را با متغیرهای CSS برای هر دو تعریف کنید.

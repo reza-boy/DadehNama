@@ -113,3 +113,39 @@ test('upload processing: zip, wrapping folder, zip-slip and file types', () => {
   assert.throws(() => processUpload(Buffer.from(zipSync({ '../../etc/passwd': strToU8('x'), 'index.html': strToU8(html) })), 'd.zip'), /نامعتبر/);
   assert.throws(() => processUpload(Buffer.from('x'), 'd.exe'));
 });
+
+test('Jalali periods: ranges, leap Esfand, current/previous', async () => {
+  const J = await import('../server/etl/jalali.js');
+  assert.deepEqual(J.periodRange('jalali_month', '1403-12'), { from: '2025-02-19', to: '2025-03-20', end: '2025-03-21' }, 'Esfand 1403 is a leap month (30 days)');
+  assert.deepEqual(J.periodRange('jalali_month', '1404-12'), { from: '2026-02-20', to: '2026-03-20', end: '2026-03-21' }, 'Esfand 1404 has 29 days');
+  assert.deepEqual(J.periodRange('jalali_quarter', '1403-4'), { from: '2024-12-21', to: '2025-03-20', end: '2025-03-21' });
+  assert.deepEqual(J.periodRange('jalali_year', '1404'), { from: '2025-03-21', to: '2026-03-20', end: '2026-03-21' });
+  const now = new Date('2026-11-26T12:00:00Z'); // 5 Azar 1405
+  assert.equal(J.normalizePeriod('jalali_month', 'current', now), '1405-09');
+  assert.equal(J.normalizePeriod('jalali_month', 'previous', new Date('2026-03-25T12:00:00Z')), '1404-12', 'previous of Farvardin is Esfand of last year');
+  assert.equal(J.normalizePeriod('jalali_quarter', 'previous', now), '1405-2');
+  assert.equal(J.normalizePeriod('jalali_year', 'previous', now), '1404');
+  assert.equal(J.normalizePeriod('jalali_month', '۱۴۰۴/۷'), '1404-07', 'Persian digits and slash accepted');
+  assert.equal(J.normalizePeriod('jalali_month', '1404-13'), null);
+  assert.equal(J.normalizePeriod('jalali_quarter', '1404-5'), null);
+});
+
+test('Jalali schedules: parse, match, next run', async () => {
+  const J = await import('../server/etl/jalali.js');
+  assert.equal(J.parseJalaliSchedule('jalali:day=32@01:00'), null);
+  assert.equal(J.parseJalaliSchedule('jalali:weekly@01:00'), null);
+  assert.equal(J.parseJalaliSchedule('jalali:month_end@24:00'), null);
+  const end = J.parseJalaliSchedule('jalali:month_end@02:00');
+  assert.ok(J.matchesJalaliRule(end, { jy: 1403, jm: 12, jd: 30 }), '30 Esfand in leap 1403');
+  assert.ok(!J.matchesJalaliRule(end, { jy: 1403, jm: 12, jd: 29 }));
+  assert.ok(J.matchesJalaliRule(end, { jy: 1404, jm: 12, jd: 29 }), '29 Esfand in common 1404');
+  assert.ok(J.matchesJalaliRule(J.parseJalaliSchedule('jalali:day=31@02:00'), { jy: 1404, jm: 7, jd: 30 }), 'day=31 runs on the last day of a 30-day month');
+  const from = new Date('2026-11-26T12:00:00Z');
+  assert.equal(J.nextJalaliRun('jalali:month_end@02:00', from).toISOString(), '2026-12-20T22:30:00.000Z', '30 Azar 1405 02:00 Tehran');
+  assert.equal(J.nextJalaliRun('jalali:quarter_start@03:30', from).toISOString(), '2026-12-22T00:00:00.000Z', '1 Dey 1405');
+  assert.equal(J.nextJalaliRun('jalali:year_start@00:05', from).toISOString(), '2027-03-20T20:35:00.000Z', '1 Farvardin 1406');
+  const runner = await import('../server/etl/runner.js');
+  assert.ok(runner.isValidSchedule('0 2 * * *'));
+  assert.ok(runner.isValidSchedule('jalali:month_start@06:00'));
+  assert.ok(!runner.isValidSchedule('jalali:month_start'));
+});

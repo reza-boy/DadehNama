@@ -12,8 +12,9 @@ import { Badge } from '@/components/ui/badge';
 import { AlertDialog } from '@/components/ui/alert-dialog';
 import { useToast } from '@/components/ui/toast';
 import { PageHeader, SectionCard, useAsync, ErrorBox, LoadingBlock, ResultTable, AccessEditor, CodeArea, type AccessEntry } from '@/components/app/common';
+import { IsoDatePicker, JalaliPeriodInput, PERIOD_TYPES, PERIOD_TYPE_LABELS, type PeriodType } from '@/components/app/jalali-inputs';
 
-type Param = { name: string; label: string; type: 'text' | 'number' | 'date'; multiple: boolean; required: boolean; default: any };
+type Param = { name: string; label: string; type: 'text' | 'number' | 'date' | PeriodType; multiple: boolean; required: boolean; default: any };
 const EMPTY = { name: '', description: '', connectionId: '', query: '', params: [] as Param[], rlsFilter: '', cacheTtl: 60 };
 const PARAM_RE = /\{\{\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)\s*\}\}/g;
 
@@ -48,7 +49,7 @@ export default function DatasetEditPage() {
   const ctype = types.data?.types.find((t: any) => t.type === conn?.type);
   const isSql = !ctype || ctype.language === 'sql';
   const used = [...new Set([...f.query.matchAll(PARAM_RE), ...f.rlsFilter.matchAll(PARAM_RE)].map((m) => m[1]))];
-  const undeclared = used.filter((n) => !n.startsWith('user.') && !f.params.some((p) => p.name === n));
+  const undeclared = used.filter((n) => !n.startsWith('user.') && !f.params.some((p) => p.name === n || (PERIOD_TYPES.includes(p.type as PeriodType) && ['from', 'to', 'end'].some((x) => `${p.name}.${x}` === n))));
 
   const setParam = (i: number, patchP: Partial<Param>) => setF({ ...f, params: f.params.map((p, j) => (j === i ? { ...p, ...patchP } : p)) });
   const coerced = () => Object.fromEntries(f.params.map((p) => {
@@ -104,14 +105,14 @@ export default function DatasetEditPage() {
                 </Field>
                 <Field label="توضیح" htmlFor="ds-desc" className="md:col-span-2"><Input id="ds-desc" disabled={!manage} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
               </div>
-              <Field label={isSql ? 'کوئری SQL' : 'کوئری JSON'} hint={<>برای پارامتر از <code dir="ltr">{'{{name}}'}</code> استفاده کنید؛ مقدار به‌صورت امن (bind) ارسال می‌شود، نه به‌صورت متن. ویژگی‌های کاربر با <code dir="ltr">{'{{user.region}}'}</code> در دسترس‌اند.</>}>
+              <Field label={isSql ? 'کوئری SQL' : 'کوئری JSON'} hint={<>برای پارامتر از <code dir="ltr">{'{{name}}'}</code> استفاده کنید؛ مقدار به‌صورت امن (bind) ارسال می‌شود، نه به‌صورت متن. ویژگی‌های کاربر با <code dir="ltr">{'{{user.region}}'}</code> در دسترس‌اند. پارامتر دوره شمسی (سال/فصل/ماه) بازه میلادی می‌دهد: <code dir="ltr">{'order_date >= {{period.from}} AND order_date < {{period.end}}'}</code></>}>
                 <CodeArea ariaLabel="کوئری" rows={12} value={f.query} onChange={(v) => manage && setF({ ...f, query: v })}
                   placeholder={ctype?.placeholder || "SELECT region, SUM(amount) AS revenue\nFROM sales\nWHERE ({{year}} IS NULL OR strftime('%Y', order_date) = {{year}})\nGROUP BY region"} />
               </Field>
               {undeclared.length > 0 && manage && (
                 <div className="flex flex-wrap items-center gap-3 rounded-control border border-warning/40 bg-warning/10 p-3 text-sm">
                   پارامترهای تعریف‌نشده: {undeclared.map((n) => <code key={n} dir="ltr">{n}</code>)}
-                  <Button size="sm" variant="outline" onClick={() => setF({ ...f, params: [...f.params, ...undeclared.map((n) => ({ name: n, label: n, type: 'text' as const, multiple: false, required: false, default: null }))] })}><Wand2 className="size-4" />افزودن خودکار</Button>
+                  <Button size="sm" variant="outline" onClick={() => setF({ ...f, params: [...f.params, ...[...new Set(undeclared.map((n) => n.split('.')[0]))].map((n) => ({ name: n, label: n, type: (undeclared.some((u) => u.startsWith(`${n}.`)) ? 'jalali_month' : 'text') as Param['type'], multiple: false, required: false, default: null }))] })}><Wand2 className="size-4" />افزودن خودکار</Button>
                 </div>
               )}
             </div>
@@ -121,8 +122,14 @@ export default function DatasetEditPage() {
             {f.params.length > 0 && (
               <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {f.params.map((p) => (
-                  <Field key={p.name} label={p.label || p.name} htmlFor={`v-${p.name}`} hint={p.multiple ? 'چند مقدار را با ویرگول جدا کنید' : undefined}>
-                    <Input id={`v-${p.name}`} dir={p.type === 'text' ? undefined : 'ltr'} type={p.type === 'date' ? 'date' : 'text'} placeholder={p.default != null ? `پیش‌فرض: ${p.default}` : 'خالی = همه'} value={values[p.name] ?? ''} onChange={(e) => setValues({ ...values, [p.name]: e.target.value })} />
+                  <Field key={p.name} label={p.label || p.name} htmlFor={`v-${p.name}`} hint={p.multiple ? 'چند مقدار را با ویرگول جدا کنید' : PERIOD_TYPES.includes(p.type as PeriodType) ? `در کوئری: {{${p.name}.from}} تا {{${p.name}.to}}` : undefined}>
+                    {p.type === 'date' ? (
+                      <IsoDatePicker value={values[p.name] || null} onChange={(v) => setValues({ ...values, [p.name]: v || '' })} placeholder={p.default != null ? `پیش‌فرض: ${p.default}` : 'خالی = همه'} />
+                    ) : PERIOD_TYPES.includes(p.type as PeriodType) ? (
+                      <JalaliPeriodInput type={p.type as PeriodType} value={values[p.name] || null} onChange={(v) => setValues({ ...values, [p.name]: v || '' })} ariaLabel={p.label || p.name} />
+                    ) : (
+                      <Input id={`v-${p.name}`} dir={p.type === 'text' ? undefined : 'ltr'} placeholder={p.default != null ? `پیش‌فرض: ${p.default}` : 'خالی = همه'} value={values[p.name] ?? ''} onChange={(e) => setValues({ ...values, [p.name]: e.target.value })} />
+                    )}
                   </Field>
                 ))}
               </div>
@@ -142,8 +149,8 @@ export default function DatasetEditPage() {
                     <div className="grid grid-cols-2 gap-2">
                       <Input dir="ltr" aria-label="نام پارامتر" placeholder="name" disabled={!manage} value={p.name} onChange={(e) => setParam(i, { name: e.target.value })} />
                       <Input aria-label="عنوان پارامتر" placeholder="عنوان" disabled={!manage} value={p.label} onChange={(e) => setParam(i, { label: e.target.value })} />
-                      <Select aria-label="نوع" disabled={!manage} value={p.type} onChange={(e) => setParam(i, { type: e.target.value as Param['type'] })} options={[{ value: 'text', label: 'متن' }, { value: 'number', label: 'عدد' }, { value: 'date', label: 'تاریخ' }]} />
-                      <Input aria-label="مقدار پیش‌فرض" placeholder="پیش‌فرض" disabled={!manage} value={p.default ?? ''} onChange={(e) => setParam(i, { default: e.target.value || null })} />
+                      <Select aria-label="نوع" disabled={!manage} value={p.type} onChange={(e) => setParam(i, { type: e.target.value as Param['type'] })} options={[{ value: 'text', label: 'متن' }, { value: 'number', label: 'عدد' }, { value: 'date', label: 'تاریخ' }, ...PERIOD_TYPES.map((t) => ({ value: t, label: PERIOD_TYPE_LABELS[t] }))]} />
+                      <Input aria-label="مقدار پیش‌فرض" dir={PERIOD_TYPES.includes(p.type as PeriodType) ? 'ltr' : undefined} placeholder={PERIOD_TYPES.includes(p.type as PeriodType) ? 'current / previous / 1404-07' : 'پیش‌فرض'} disabled={!manage} value={p.default ?? ''} onChange={(e) => setParam(i, { default: e.target.value || null })} />
                     </div>
                     <div className="flex flex-wrap items-center gap-4 text-sm">
                       <label className="flex items-center gap-2"><Switch checked={p.multiple} disabled={!manage} onCheckedChange={(v) => setParam(i, { multiple: v })} aria-label="چندمقداری" />چندمقداری</label>

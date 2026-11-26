@@ -113,4 +113,8 @@ export const SCHEDULE_PRESETS = [
   { value: '0 2 * * *', label: 'هر روز ساعت ۲ بامداد' },
   { value: '0 7 * * 6', label: 'هر شنبه ساعت ۷ صبح' },
   { value: '0 3 1 * *', label: 'اول هر ماه میلادی ساعت ۳' },
+  { value: 'jalali:month_start@02:00', label: 'اول هر ماه شمسی ساعت ۲' },
+  { value: 'jalali:month_end@23:00', label: 'آخر هر ماه شمسی ساعت ۲۳' },
+  { value: 'jalali:quarter_start@03:00', label: 'اول هر فصل شمسی ساعت ۳' },
+  { value: 'jalali:year_start@03:00', label: 'اول سال (۱ فروردین) ساعت ۳' },
 ];

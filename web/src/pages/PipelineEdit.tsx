@@ -18,6 +18,7 @@ import { MultiSelect } from '@/components/ui/multi-select';
 import { useToast } from '@/components/ui/toast';
 import { PageHeader, SectionCard, useAsync, ErrorBox, LoadingBlock, ResultTable, CodeArea } from '@/components/app/common';
 import { FileUploadButton } from './Etl';
+import { JALALI_RULES, parseJalaliSchedule, buildJalaliSchedule } from '@/components/app/jalali-inputs';
 
 type Source = { kind: 'connection' | 'file' | 'table' | 'dataset'; connectionId?: number; query?: string; fileId?: number; sheet?: string; autoType?: boolean; table?: string; datasetId?: number; incremental?: { column: string } | null };
 type Step = { type: string; disabled?: boolean; [k: string]: any };
@@ -345,6 +346,7 @@ export default function PipelineEditPage() {
   if (existing.error) return <ErrorBox error={existing.error} />;
   const p = existing.data?.pipeline;
   const isPreset = SCHEDULE_PRESETS.some((x) => x.value === meta.schedule);
+  const jal = parseJalaliSchedule(meta.schedule);
 
   return (
     <>
@@ -426,10 +428,19 @@ export default function PipelineEditPage() {
               <Field label="نام پایپ‌لاین" htmlFor="pl-name"><Input id="pl-name" value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} /></Field>
               <Field label="توضیح" htmlFor="pl-desc"><Input id="pl-desc" value={meta.description} onChange={(e) => setMeta({ ...meta, description: e.target.value })} /></Field>
               <Field label="زمان‌بندی اجرا" hint="به وقت تهران">
-                <Select aria-label="زمان‌بندی" value={isPreset ? meta.schedule : '__custom'} onChange={(e) => setMeta({ ...meta, schedule: e.target.value === '__custom' ? '*/30 * * * *' : e.target.value })}
-                  options={[...SCHEDULE_PRESETS, { value: '__custom', label: 'عبارت cron دلخواه…' }]} />
+                <Select aria-label="زمان‌بندی" value={isPreset ? meta.schedule : jal ? '__jalali' : '__custom'} onChange={(e) => setMeta({ ...meta, schedule: e.target.value === '__custom' ? '*/30 * * * *' : e.target.value === '__jalali' ? 'jalali:day=15@02:00' : e.target.value })}
+                  options={[...SCHEDULE_PRESETS, { value: '__jalali', label: 'زمان‌بندی شمسی دلخواه…' }, { value: '__custom', label: 'عبارت cron دلخواه…' }]} />
               </Field>
-              {!isPreset && <Field label="عبارت cron" hint="دقیقه ساعت روز ماه روزهفته — مثلاً 30 6 * * 6"><Input dir="ltr" value={meta.schedule} onChange={(e) => setMeta({ ...meta, schedule: e.target.value })} /></Field>}
+              {!isPreset && jal && (
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Field label="قاعده شمسی" className="sm:col-span-3"><Select aria-label="قاعده شمسی" value={jal.rule} onChange={(e) => setMeta({ ...meta, schedule: buildJalaliSchedule(e.target.value, jal.day, jal.time) })} options={JALALI_RULES} /></Field>
+                  {jal.rule === 'day' && <Field label="روز ماه"><Select aria-label="روز ماه" value={String(jal.day)} onChange={(e) => setMeta({ ...meta, schedule: buildJalaliSchedule('day', Number(e.target.value), jal.time) })} options={Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: fa(i + 1) }))} /></Field>}
+                  <Field label="ساعت (تهران)"><Input type="time" dir="ltr" aria-label="ساعت" value={jal.time} onChange={(e) => e.target.value && setMeta({ ...meta, schedule: buildJalaliSchedule(jal.rule, jal.day, e.target.value) })} /></Field>
+                  {jal.rule === 'day' && jal.day > 29 && <p className="text-xs text-muted-foreground sm:col-span-3">در ماه‌های کوتاه‌تر، آخرین روز ماه اجرا می‌شود.</p>}
+                </div>
+              )}
+              {!isPreset && !jal && <Field label="عبارت cron" hint="دقیقه ساعت روز ماه روزهفته — مثلاً 30 6 * * 6"><Input dir="ltr" value={meta.schedule} onChange={(e) => setMeta({ ...meta, schedule: e.target.value })} /></Field>}
+              {p?.nextRunAt && meta.schedule === (p.schedule || '') && <p className="text-xs text-muted-foreground">اجرای بعدی: {faDateTime(p.nextRunAt)}</p>}
               <Field label="تلاش مجدد در صورت خطا"><Select aria-label="تلاش مجدد" value={String(meta.retries)} onChange={(e) => setMeta({ ...meta, retries: Number(e.target.value) })} options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: n ? `${fa(n)} بار` : 'بدون تلاش مجدد' }))} /></Field>
               <Field label="اجرا پس از موفقیت این پایپ‌لاین‌ها">
                 <MultiSelect options={lookups.pipelines.filter((x: any) => String(x.id) !== id).map((x: any) => ({ value: String(x.id), label: x.name }))} value={meta.dependsOn.map(String)} onChange={(v) => setMeta({ ...meta, dependsOn: v.map(Number) })} placeholder="بدون وابستگی" />

@@ -8,7 +8,7 @@ export const ALLOWED_EXT = new Set(['.html', '.htm', '.css', '.js', '.mjs', '.js
 const MAX_UNCOMPRESSED = 150 * 1024 * 1024;
 const MAX_FILES = 2000;
 const KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
-export const FILTER_TYPES = ['select', 'multiselect', 'text', 'number', 'date', 'daterange'];
+export const FILTER_TYPES = ['select', 'multiselect', 'text', 'number', 'date', 'daterange', 'jalali_year', 'jalali_quarter', 'jalali_month'];
 
 function safePath(p) {
   const norm = path.posix.normalize(String(p).replace(/\\/g, '/')).replace(/^\/+/, '');

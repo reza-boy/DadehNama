@@ -1,4 +1,11 @@
 import { fa, faNumber } from './utils';
+import { JALALI_MONTHS, toJalali } from './jalali';
+
+/** 'YYYY-MM-DD' → «۵ آذر» (chart axis labels). */
+export function jalaliDayLabel(iso: string) {
+  const j = toJalali(new Date(`${iso.slice(0, 10)}T12:00:00Z`));
+  return `${fa(j.jd)} ${JALALI_MONTHS[j.jm - 1]}`;
+}
 
 /** Server timestamps are UTC 'YYYY-MM-DD HH:MM:SS'. */
 export function parseServerDate(s?: string | null): Date | null {
@@ -7,8 +14,8 @@ export function parseServerDate(s?: string | null): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-const dateFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'long', day: 'numeric' });
-const dateTimeFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+const dateFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Tehran' });
+const dateTimeFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' });
 
 export function faDate(s?: string | null) {
   const d = parseServerDate(s);

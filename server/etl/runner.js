@@ -1,4 +1,5 @@
 import cron from 'node-cron';
+import { config } from '../config.js';
 import { one, all, run } from '../store.js';
 import { badRequest, notFound, parseJSON } from '../lib/http.js';
 import { notify } from '../lib/audit.js';
@@ -6,6 +7,7 @@ import { loadConnection, writeToConnection } from '../connectors/index.js';
 import { inferColumns } from '../connectors/sqlwriter.js';
 import { invalidateDatasetCache } from '../datasets/service.js';
 import { extract, ETL_MAX_ROWS } from './extract.js';
+import { isJalaliSchedule, parseJalaliSchedule, matchesJalaliRule, nextJalaliRun, tehranTodayJalali } from './jalali.js';
 import { applySteps } from './steps.js';
 
 const running = new Set();
@@ -234,7 +236,19 @@ export function startRun(pipelineId, { trigger = 'manual', userId = null, attemp
 export function schedulePipeline(p) {
   tasks.get(p.id)?.stop();
   tasks.delete(p.id);
-  if (!p.enabled || !p.schedule) return;
+  // Respect PRISM_SCHEDULER=off (e.g. tests, or a secondary instance that must not run jobs).
+  if (!config.enableScheduler || !p.enabled || !p.schedule) return;
+  const jalali = parseJalaliSchedule(p.schedule);
+  if (jalali) {
+    // Jalali rules (e.g. last day of every Jalali month) cannot be expressed in cron:
+    // fire daily at HH:MM Tehran time and run only on matching Jalali days.
+    const task = cron.schedule(`${jalali.minute} ${jalali.hour} * * *`, () => {
+      if (!matchesJalaliRule(jalali, tehranTodayJalali())) return;
+      try { startRun(p.id, { trigger: 'schedule' }); } catch { /* already running */ }
+    }, { timezone: 'Asia/Tehran' });
+    tasks.set(p.id, { stop: () => task.stop(), getNextRun: () => nextJalaliRun(p.schedule) });
+    return;
+  }
   if (!cron.validate(p.schedule)) return;
   const task = cron.schedule(p.schedule, () => {
     try { startRun(p.id, { trigger: 'schedule' }); } catch { /* already running */ }
@@ -256,11 +270,17 @@ export function startScheduler() {
 /** Next scheduled run time (ISO) for a pipeline, if it is scheduled in this process. */
 export function nextRunAt(id) {
   try {
-    const d = tasks.get(id)?.getNextRun();
+    let d = tasks.get(id)?.getNextRun();
+    if (!d) {
+      // Not scheduled in this process (e.g. scheduler off): Jalali rules can still be computed.
+      const sched = one('SELECT schedule, enabled FROM pipelines WHERE id = ?', id);
+      if (sched?.enabled && isJalaliSchedule(sched.schedule)) d = nextJalaliRun(sched.schedule);
+    }
     return d ? new Date(d).toISOString() : null;
   } catch {
     return null;
   }
 }
 
-export const isValidCron = (expr) => cron.validate(expr);
+/** Valid pipeline schedule: a 5-field cron expression or a Jalali rule `jalali:<rule>@HH:MM`. */
+export const isValidSchedule = (expr) => (isJalaliSchedule(expr) ? !!parseJalaliSchedule(expr) : cron.validate(expr));

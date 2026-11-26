@@ -3,6 +3,9 @@ import { badRequest, notFound, parseJSON } from '../lib/http.js';
 import { getConnector, loadConnection, runQuery } from '../connectors/index.js';
 import { extractParamNames } from '../connectors/params.js';
 import { logQuery } from '../lib/monitor.js';
+import { PERIOD_TYPES, normalizePeriod, periodRange, periodLabel } from '../etl/jalali.js';
+
+const PERIOD_PARTS = ['from', 'to', 'end'];
 
 const cache = new Map();
 const CACHE_MAX = 500;
@@ -28,8 +31,14 @@ function coerce(def, raw) {
       return n;
     }
     if (def.type === 'date' && !/^\d{4}-\d{2}-\d{2}/.test(String(v))) throw badRequest(`پارامتر «${def.name}» باید تاریخ (YYYY-MM-DD) باشد`);
+    if (PERIOD_TYPES.includes(def.type)) {
+      const p = normalizePeriod(def.type, v);
+      if (!p) throw badRequest(`پارامتر «${def.label || def.name}» باید ${periodLabel(def.type)} یا current/previous باشد`);
+      return p;
+    }
     return String(v).slice(0, 1000);
   };
+  if (PERIOD_TYPES.includes(def.type)) return one(Array.isArray(raw) ? raw[0] : raw);
   if (Array.isArray(raw)) {
     if (!def.multiple) throw badRequest(`پارامتر «${def.name}» چندمقداری نیست`);
     return raw.slice(0, 500).map(one);
@@ -40,7 +49,14 @@ function coerce(def, raw) {
 /** Build the final value map: declared params (coerced) + user.* attributes for RLS. */
 export function resolveParams(ds, input = {}, user) {
   const values = {};
-  for (const def of ds.params) values[def.name] = coerce(def, input[def.name]);
+  for (const def of ds.params) {
+    values[def.name] = coerce(def, input[def.name]);
+    // Jalali periods also expose Gregorian bounds: {{p.from}} first day, {{p.to}} last day, {{p.end}} day after.
+    if (PERIOD_TYPES.includes(def.type)) {
+      const r = values[def.name] ? periodRange(def.type, values[def.name]) : null;
+      for (const part of PERIOD_PARTS) values[`${def.name}.${part}`] = r ? r[part] : null;
+    }
+  }
   const referenced = [...extractParamNames(ds.query), ...extractParamNames(ds.rls_filter || '')];
   for (const name of referenced) {
     if (name.startsWith('user.')) {
@@ -102,7 +118,8 @@ export async function executeDataset(ds, input, user, { useCache = true, meta = 
       return { ...shared, cached: false, coalesced: true };
     }
   }
-  const paramTypes = Object.fromEntries(ds.params.map((p) => [p.name, p.type || 'text']));
+  const paramTypes = Object.fromEntries(ds.params.map((p) => [p.name, PERIOD_TYPES.includes(p.type) ? 'text' : p.type || 'text']));
+  for (const p of ds.params) if (PERIOD_TYPES.includes(p.type)) for (const part of PERIOD_PARTS) paramTypes[`${p.name}.${part}`] = 'date';
   for (const name of Object.keys(values)) if (name.startsWith('user.')) paramTypes[name] = 'text';
   const pending = runQuery(conn, text, values, { paramTypes, meta: logMeta });
   if (useCache) inflight.set(key, pending);

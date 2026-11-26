@@ -12,9 +12,10 @@ import { MultiSelect } from '@/components/ui/multi-select';
 import { useToast } from '@/components/ui/toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBox } from '@/components/app/common';
+import { IsoDatePicker, IsoDateRangePicker, JalaliPeriodInput } from '@/components/app/jalali-inputs';
 
 type FilterDef = {
-  key: string; type: 'select' | 'multiselect' | 'text' | 'number' | 'date' | 'daterange'; label: string; default: any;
+  key: string; type: 'select' | 'multiselect' | 'text' | 'number' | 'date' | 'daterange' | 'jalali_year' | 'jalali_quarter' | 'jalali_month'; label: string; default: any;
   options: { value: any; label: string }[] | null; optionsFrom: { dataset: string; value: string; label: string } | null;
 };
 type View = { url: string; dashboard: { id: number; title: string; version: number; status: string; refreshInterval: number; access: string }; manifest: { filters: FilterDef[]; datasets: any[] } };
@@ -47,17 +48,13 @@ function FilterControl({ def, value, onChange, options }: { def: FilterDef; valu
     case 'multiselect':
       return <div className="flex min-w-56 flex-col gap-1">{label}<MultiSelect options={options} value={value || []} onChange={(v) => onChange(v.length ? v : null)} placeholder="همه" /></div>;
     case 'date':
-      return <label className="flex flex-col gap-1">{label}<Input type="date" dir="ltr" value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} /></label>;
+      return <div className="flex w-56 flex-col gap-1">{label}<IsoDatePicker value={value} onChange={onChange} placeholder="همه تاریخ‌ها" /></div>;
     case 'daterange':
-      return (
-        <div className="flex flex-col gap-1">{label}
-          <div className="flex items-center gap-2">
-            <Input type="date" dir="ltr" aria-label={`${def.label} از`} value={value?.from ?? ''} onChange={(e) => onChange({ ...(value || {}), from: e.target.value || null })} />
-            <span className="text-muted-foreground">تا</span>
-            <Input type="date" dir="ltr" aria-label={`${def.label} تا`} value={value?.to ?? ''} onChange={(e) => onChange({ ...(value || {}), to: e.target.value || null })} />
-          </div>
-        </div>
-      );
+      return <div className="flex w-72 flex-col gap-1">{label}<IsoDateRangePicker from={value?.from} to={value?.to} onChange={(r) => onChange(r.from ? r : null)} /></div>;
+    case 'jalali_year':
+    case 'jalali_quarter':
+    case 'jalali_month':
+      return <div className="flex flex-col gap-1">{label}<JalaliPeriodInput type={def.type} value={value} onChange={onChange} ariaLabel={def.label} /></div>;
     default:
       return <label className="flex min-w-40 flex-col gap-1">{label}<Input type={def.type === 'number' ? 'number' : 'text'} dir={def.type === 'number' ? 'ltr' : undefined} value={text} onChange={(e) => setText(e.target.value)} /></label>;
   }

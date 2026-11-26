@@ -65,7 +65,7 @@ Manifest قرارداد بین داشبورد و پلتفرم است: داشبو
 | فیلد | توضیح |
 |---|---|
 | `key` | شناسه‌ی لاتین؛ با همین نام به‌عنوان پارامتر به دیتاست‌ها فرستاده می‌شود |
-| `type` | `select`، `multiselect`، `text`، `number`، `date`، `daterange` |
+| `type` | `select`، `multiselect`، `text`، `number`، `date`، `daterange`، `jalali_year`، `jalali_quarter`، `jalali_month` |
 | `label` | عنوان فارسی |
 | `default` | مقدار اولیه؛ `null` یعنی «همه» |
 | `options` | فهرست ثابت: `[{ "value": "...", "label": "..." }]` |
@@ -75,6 +75,18 @@ Manifest قرارداد بین داشبورد و پلتفرم است: داشبو
 
 - فیلتر `multiselect` آرایه می‌فرستد؛ در SQL دیتاست از `IN ({{key}})` استفاده کنید و پارامتر را «چندمقداری» تعریف کنید.
 - فیلتر `daterange` با کلید `period` دو پارامتر `period_from` و `period_to` می‌فرستد.
+- همه انتخابگرهای تاریخ در پنل **شمسی** نمایش داده می‌شوند، ولی مقدار ارسالی همیشه تاریخ میلادی ISO (`2025-10-01`) است؛ کوئری‌های دیتاورهاوس تغییری لازم ندارند.
+- فیلترهای دوره شمسی: `jalali_year` (مقدار `1404`)، `jalali_quarter` (`1404-3` = پاییز) و `jalali_month` (`1404-07` = مهر). `default` می‌تواند `current` یا `previous` باشد. پارامتر دیتاست هم‌نام باید از همان نوع باشد؛ سامانه از آن سه تاریخ میلادی می‌سازد:
+  `{{period.from}}` (روز اول)، `{{period.to}}` (روز آخر، شامل) و `{{period.end}}` (روز بعد از آخر). نمونه:
+
+  ```sql
+  SELECT SUM(amount) FROM sales
+  WHERE order_date >= {{period.from}} AND order_date < {{period.end}}
+  ```
+
+  ```json
+  { "key": "period", "type": "jalali_month", "label": "ماه", "default": "current" }
+  ```
 - `date` به شکل `YYYY-MM-DD` میلادی ارسال می‌شود.
 
 ## دیتاست سمت پلتفرم

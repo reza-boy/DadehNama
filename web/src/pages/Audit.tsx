@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Pagination } from '@/components/ui/pagination';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PageHeader, useAsync, ErrorBox, LoadingBlock, SectionCard } from '@/components/app/common';
+import { IsoDateRangePicker } from '@/components/app/jalali-inputs';
 
 const SIZE = 50;
 const variantOf = (a: string) => (a.includes('failed') || a.includes('locked') || a.includes('deleted') || a.includes('disabled') ? 'destructive' : a.startsWith('auth.') ? 'secondary' : a.includes('created') || a.includes('published') ? 'success' : 'default');
@@ -54,8 +55,7 @@ export default function AuditPage() {
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Field label="جست‌وجو"><Input value={q} onChange={(e) => setQ(e.target.value)} startAddon={<Search className="size-4" />} placeholder="کاربر، رویداد یا جزئیات" aria-label="جست‌وجو" /></Field>
           <Field label="نوع رویداد"><Select aria-label="نوع رویداد" value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }} options={[{ value: '', label: 'همه رویدادها' }, ...(data?.actions || []).map((a: string) => ({ value: a, label: AUDIT_LABELS[a] || a }))]} /></Field>
-          <Field label="از تاریخ (میلادی)"><Input type="date" dir="ltr" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label="از تاریخ" /></Field>
-          <Field label="تا تاریخ (میلادی)"><Input type="date" dir="ltr" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} aria-label="تا تاریخ" /></Field>
+          <Field label="بازه زمانی" className="xl:col-span-2"><IsoDateRangePicker from={from} to={to} onChange={(r) => { setFrom(r.from || ''); setTo(r.to || ''); setPage(1); }} /></Field>
         </div>
       </SectionCard>
       <ErrorBox error={error} />

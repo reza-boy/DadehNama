@@ -4,7 +4,7 @@ import { LayoutGrid, ArrowLeft, Eye, Workflow } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { get } from '@/lib/api';
 import { fa } from '@/lib/utils';
-import { relTime, faCount } from '@/lib/format';
+import { relTime, faCount, jalaliDayLabel } from '@/lib/format';
 import { RUN_STATUS } from '@/lib/labels';
 import { DashboardStats } from '@/components/blocks/dashboard-stats';
 import { BarChart } from '@/components/ui/chart';
@@ -12,19 +12,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader, SectionCard, useAsync, LoadingBlock, ErrorBox } from '@/components/app/common';
-import { JALALI_MONTHS, toJalali } from '@/lib/jalali';
-
-function dayLabel(iso: string) {
-  const j = toJalali(new Date(`${iso}T12:00:00Z`));
-  return `${fa(j.jd)} ${JALALI_MONTHS[j.jm - 1]}`;
-}
 
 /** Fill the last 14 days so the chart has a stable x-axis. */
 function last14(rows: { day: string; [k: string]: any }[], key: (r: any) => number) {
   const map = new Map(rows.map((r) => [r.day, r]));
   return Array.from({ length: 14 }, (_, i) => {
     const d = new Date(Date.now() - (13 - i) * 86400000).toISOString().slice(0, 10);
-    return { label: dayLabel(d), value: map.has(d) ? key(map.get(d)) : 0 };
+    return { label: jalaliDayLabel(d), value: map.has(d) ? key(map.get(d)) : 0 };
   });
 }
 

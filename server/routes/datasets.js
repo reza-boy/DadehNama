@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { reqMeta } from '../lib/monitor.js';
+import { PERIOD_TYPES, normalizePeriod } from '../etl/jalali.js';
 import { one, all, run } from '../store.js';
 import { badRequest, forbidden, parseJSON } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
@@ -12,7 +13,7 @@ import { canUseConnection } from './connections.js';
 
 export const datasets = Router();
 
-const PARAM_TYPES = ['text', 'number', 'date'];
+const PARAM_TYPES = ['text', 'number', 'date', ...PERIOD_TYPES];
 
 export function canUseDataset(user, ds) {
   return can(user, 'datasets.manage') || !!accessLevel(user, 'dataset', ds.id);
@@ -36,6 +37,14 @@ function cleanParams(params, query, rls) {
     return { name: p.name, label: p.label || p.name, type: p.type || 'text', multiple: !!p.multiple, required: !!p.required, default: p.default ?? null };
   });
   const declared = new Set(list.map((p) => p.name));
+  // Jalali periods add {{p.from}} / {{p.to}} / {{p.end}}.
+  for (const p of list) if (PERIOD_TYPES.includes(p.type)) for (const part of ['from', 'to', 'end']) declared.add(`${p.name}.${part}`);
+  for (const p of list) {
+    if (PERIOD_TYPES.includes(p.type)) {
+      if (p.multiple) throw badRequest(`پارامتر دوره شمسی «${p.name}» نمی‌تواند چندمقداری باشد`);
+      if (p.default != null && p.default !== '' && !normalizePeriod(p.type, p.default)) throw badRequest(`مقدار پیش‌فرض «${p.name}» معتبر نیست (current، previous یا مقداری مثل 1404-07)`);
+    }
+  }
   const used = [...extractParamNames(query), ...extractParamNames(rls || '')].filter((n) => !n.startsWith('user.'));
   const missing = used.filter((n) => !declared.has(n));
   if (missing.length) throw badRequest(`پارامترهای استفاده‌شده در کوئری تعریف نشده‌اند: ${[...new Set(missing)].join(', ')}`);

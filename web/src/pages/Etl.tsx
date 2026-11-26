@@ -6,6 +6,7 @@ import { get, post, del, upload } from '@/lib/api';
 import { fa, faFileSize } from '@/lib/utils';
 import { relTime } from '@/lib/format';
 import { RUN_STATUS, SCHEDULE_PRESETS } from '@/lib/labels';
+import { describeJalaliSchedule } from '@/components/app/jalali-inputs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
@@ -17,7 +18,7 @@ import { PageHeader, useAsync, ErrorBox, ResultTable, SectionCard } from '@/comp
 
 export function scheduleLabel(cron: string | null) {
   if (!cron) return 'دستی';
-  return SCHEDULE_PRESETS.find((p) => p.value === cron)?.label || cron;
+  return SCHEDULE_PRESETS.find((p) => p.value === cron)?.label || (cron.startsWith('jalali:') ? describeJalaliSchedule(cron) : cron);
 }
 
 export function FileUploadButton({ onUploaded, variant = 'secondary' as const }: { onUploaded: (r: any) => void; variant?: 'secondary' | 'outline' }) {

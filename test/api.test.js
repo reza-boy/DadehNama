@@ -223,3 +223,27 @@ test('monitoring: request id, query log trace, structured run events, permission
   assert.equal((await c.get('/api/monitoring/overview')).status, 403);
   assert.equal((await a.get('/api/monitoring/overview')).status, 200);
 });
+
+test('Jalali period parameters filter warehouse dates; Jalali pipeline schedules', async () => {
+  const a = await adminClient();
+  const conn = (await a.get('/api/connections')).body.connections.find((x) => x.systemKind === 'demo');
+  const ds = await a.post('/api/datasets', {
+    name: 'jalali month', connectionId: conn.id, cacheTtl: 0,
+    params: [{ name: 'period', type: 'jalali_month', default: '1404-07' }],
+    query: 'SELECT MIN(order_date) AS first_day, MAX(order_date) AS last_day, COUNT(*) AS n FROM sales WHERE order_date >= {{period.from}} AND order_date < {{period.end}}',
+  });
+  assert.equal(ds.status, 201, JSON.stringify(ds.body));
+  const mehr = await a.post(`/api/datasets/${ds.body.dataset.id}/run`, { values: {} });
+  assert.equal(mehr.body.rows[0].first_day, '2025-09-23', '1 Mehr 1404');
+  assert.equal(mehr.body.rows[0].last_day, '2025-10-22', '30 Mehr 1404');
+  const esfand = await a.post(`/api/datasets/${ds.body.dataset.id}/run`, { values: { period: '1403-12' } });
+  assert.equal(esfand.body.rows[0].n, 0, 'demo data starts on 1 Farvardin 1404, so Esfand 1403 (ends 2025-03-20) is empty');
+  assert.equal((await a.post(`/api/datasets/${ds.body.dataset.id}/run`, { values: { period: '1404-13' } })).status, 400);
+  // undeclared period part is rejected, declared parts are accepted
+  assert.equal((await a.post('/api/datasets', { name: 'x', connectionId: conn.id, query: 'SELECT {{p.from}} AS d', params: [{ name: 'p', type: 'text' }] })).status, 400);
+  // Jalali pipeline schedule
+  const p = await a.post('/api/etl/pipelines', { name: 'jalali sched', schedule: 'jalali:month_end@02:00', definition: { source: { kind: 'connection', connectionId: conn.id, query: 'SELECT 1 AS x' }, steps: [], target: { table: 'jx' } } });
+  assert.equal(p.status, 201, JSON.stringify(p.body));
+  assert.match(p.body.pipeline.nextRunAt, /T22:30:00\.000Z$|T22:30:00Z$/, 'end of a Jalali month at 02:00 Tehran');
+  assert.equal((await a.post('/api/etl/pipelines', { name: 'bad', schedule: 'jalali:month_end', definition: { source: { kind: 'connection', connectionId: conn.id, query: 'SELECT 1' }, steps: [], target: { table: 'jy' } } })).status, 400);
+});

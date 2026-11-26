@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Activity, Database, LayoutGrid, Workflow, ScrollText, Bug, Search, RefreshCw, HeartPulse, CheckCircle2, XCircle, Clock, Zap, AlertTriangle } from 'lucide-react';
 import { get, post } from '@/lib/api';
 import { cn, fa } from '@/lib/utils';
-import { faDateTime, relTime } from '@/lib/format';
+import { faDateTime, relTime, jalaliDayLabel } from '@/lib/format';
+import { IsoDateRangePicker } from '@/components/app/jalali-inputs';
 import { RUN_STATUS, TRIGGER_LABELS } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import { Input, Field } from '@/components/ui/input';
@@ -96,7 +97,7 @@ function OverviewTab({ hours, go }: { hours: string; go: (tab: string, params?: 
       </div>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 [&>*]:min-w-0">
         <SectionCard className="xl:col-span-2" title="اجرای پایپ‌لاین‌ها در ۱۴ روز اخیر" description="ستون‌ها: اجراهای ناموفق هر روز (خط پایه صفر = بدون خطا)">
-          <BarChart data={days.map((day) => ({ label: fa(day.slice(8)), value: Number(byDay[day]?.failed || 0) }))} height={180} format={(n) => fa(n)} />
+          <BarChart data={days.map((day) => ({ label: jalaliDayLabel(day), value: Number(byDay[day]?.failed || 0) }))} height={180} format={(n) => fa(n)} />
           <p className="mt-2 text-xs text-muted-foreground">موفق در این بازه: {fa(d.runsByDay.reduce((s: number, r: any) => s + Number(r.success || 0), 0))} اجرا</p>
         </SectionCard>
         <SectionCard title="اجراهای زمان‌بندی‌شده بعدی" description={`${fa(d.pipelines.enabled)} پایپ‌لاین فعال از ${fa(d.pipelines.total)}`}>
@@ -145,10 +146,16 @@ function OverviewTab({ hours, go }: { hours: string; go: (tab: string, params?: 
 }
 
 // ------------------------------------------------------------------ pipeline runs
-function RunsTab({ sp, setParam }: { sp: URLSearchParams; setParam: (k: string, v: string) => void }) {
+type SetParam = (k: string | Record<string, string>, v?: string) => void;
+
+function RangeFilter({ sp, setParam }: { sp: URLSearchParams; setParam: SetParam }) {
+  return <IsoDateRangePicker from={sp.get('from')} to={sp.get('to')} onChange={(r) => setParam({ from: r.from || '', to: r.to || '' })} />;
+}
+
+function RunsTab({ sp, setParam }: { sp: URLSearchParams; setParam: SetParam }) {
   const nav = useNavigate();
   const pg = Number(sp.get('page') || 1);
-  const qs = new URLSearchParams({ status: sp.get('status') || '', pipelineId: sp.get('pipelineId') || '', trigger: sp.get('trigger') || '', q: sp.get('q') || '', page: String(pg), size: '30' });
+  const qs = new URLSearchParams({ status: sp.get('status') || '', pipelineId: sp.get('pipelineId') || '', trigger: sp.get('trigger') || '', q: sp.get('q') || '', from: sp.get('from') || '', to: sp.get('to') || '', page: String(pg), size: '30' });
   const { data, loading, error, reload } = useAsync((s) => get(`/monitoring/runs?${qs}`, s), [qs.toString()]);
   React.useEffect(() => { if (!data?.runs.some((r: any) => r.status === 'running')) return; const t = setTimeout(reload, 2500); return () => clearTimeout(t); }, [data, reload]);
   return (
@@ -158,6 +165,7 @@ function RunsTab({ sp, setParam }: { sp: URLSearchParams; setParam: (k: string, 
         <Select aria-label="وضعیت" value={sp.get('status') || ''} onChange={(e) => setParam('status', e.target.value)} options={[{ value: '', label: 'همه وضعیت‌ها' }, ...Object.entries(RUN_STATUS).map(([value, v]) => ({ value, label: v.label }))]} />
         <Select aria-label="نوع اجرا" value={sp.get('trigger') || ''} onChange={(e) => setParam('trigger', e.target.value)} options={[{ value: '', label: 'همه انواع اجرا' }, ...Object.entries(TRIGGER_LABELS).map(([value, label]) => ({ value, label }))]} />
         <Input aria-label="جست‌وجو در خطا" placeholder="جست‌وجو در متن خطا" defaultValue={sp.get('q') || ''} startAddon={<Search className="size-4" />} onKeyDown={(e) => e.key === 'Enter' && setParam('q', (e.target as HTMLInputElement).value)} />
+        <RangeFilter sp={sp} setParam={setParam} />
       </div>
       <ErrorBox error={error} />
       {loading && !data ? <LoadingBlock rows={6} /> : data && (
@@ -285,7 +293,7 @@ function DashboardDetail({ id, hours, onClose }: { id: number | null; hours: str
             </div>
           </div>
           <div className="grid gap-5 md:grid-cols-2">
-            <div><p className="mb-2 text-sm font-medium">بازدید ۱۴ روز اخیر</p><BarChart data={data.viewsByDay.map((v: any) => ({ label: fa(v.day.slice(8)), value: v.n }))} height={120} format={(n) => fa(n)} /></div>
+            <div><p className="mb-2 text-sm font-medium">بازدید ۱۴ روز اخیر</p><BarChart data={data.viewsByDay.map((v: any) => ({ label: jalaliDayLabel(v.day), value: v.n }))} height={120} format={(n) => fa(n)} /></div>
             <div><p className="mb-2 text-sm font-medium">بینندگان</p><ul className="space-y-1 text-sm">{data.viewers.map((v: any) => <li key={v.username} className="flex justify-between"><span dir="ltr">{v.username}</span><span className="text-xs text-muted-foreground">{fa(v.n)} بازدید · {relTime(v.last)}</span></li>)}</ul></div>
           </div>
           {data.clientErrors.length > 0 && <div><p className="mb-2 text-sm font-medium">خطاهای جاوااسکریپت داخل داشبورد</p>
@@ -326,9 +334,9 @@ function DashboardsTab({ hours }: { hours: string }) {
 }
 
 // ------------------------------------------------------------------ query log
-function QueriesTab({ sp, setParam }: { sp: URLSearchParams; setParam: (k: string, v: string) => void }) {
+function QueriesTab({ sp, setParam }: { sp: URLSearchParams; setParam: SetParam }) {
   const pg = Number(sp.get('page') || 1);
-  const keys = ['status', 'source', 'connectionId', 'dashboardId', 'minMs', 'q', 'requestId', 'runId'];
+  const keys = ['status', 'source', 'connectionId', 'dashboardId', 'minMs', 'q', 'requestId', 'runId', 'from', 'to'];
   const qs = new URLSearchParams({ ...Object.fromEntries(keys.map((k) => [k, sp.get(k) || ''])), page: String(pg), size: '40' });
   const { data, loading, error } = useAsync((s) => get(`/monitoring/queries?${qs}`, s), [qs.toString()]);
   const [open, setOpen] = React.useState<number | null>(null);
@@ -341,6 +349,7 @@ function QueriesTab({ sp, setParam }: { sp: URLSearchParams; setParam: (k: strin
         <Select aria-label="منبع" value={sp.get('source') || ''} onChange={(e) => setParam('source', e.target.value)} options={[{ value: '', label: 'همه منابع' }, ...Object.entries(SOURCE_LABELS).map(([value, label]) => ({ value, label }))]} />
         <Select aria-label="حداقل زمان" value={sp.get('minMs') || ''} onChange={(e) => setParam('minMs', e.target.value)} options={[{ value: '', label: 'هر مدت' }, { value: '500', label: 'بیش از ۰٫۵ ثانیه' }, { value: '1000', label: 'بیش از ۱ ثانیه' }, { value: '3000', label: 'بیش از ۳ ثانیه' }, { value: '10000', label: 'بیش از ۱۰ ثانیه' }]} />
         <Input aria-label="جست‌وجو" placeholder="SQL، خطا یا کاربر" defaultValue={sp.get('q') || ''} startAddon={<Search className="size-4" />} onKeyDown={(e) => e.key === 'Enter' && setParam('q', (e.target as HTMLInputElement).value)} />
+        <div className="sm:col-span-2"><RangeFilter sp={sp} setParam={setParam} /></div>
       </div>
       <ErrorBox error={error} />
       {loading && !data ? <LoadingBlock rows={6} /> : data && (
@@ -384,7 +393,7 @@ function QueriesTab({ sp, setParam }: { sp: URLSearchParams; setParam: (k: strin
 }
 
 // ------------------------------------------------------------------ errors + trace
-function ErrorsTab({ sp, setParam }: { sp: URLSearchParams; setParam: (k: string, v: string) => void }) {
+function ErrorsTab({ sp, setParam }: { sp: URLSearchParams; setParam: SetParam }) {
   const pg = Number(sp.get('page') || 1);
   const qs = new URLSearchParams({ kind: sp.get('kind') || '', q: sp.get('q') || '', page: String(pg), size: '30' });
   const { data, loading, error } = useAsync((s) => get(`/monitoring/errors?${qs}`, s), [qs.toString()]);
@@ -445,7 +454,7 @@ export default function MonitoringPage() {
   const [sp, setSp] = useSearchParams();
   const tab = sp.get('tab') || 'overview';
   const hours = sp.get('hours') || '24';
-  const setParam = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); if (k !== 'page') n.delete('page'); setSp(n); };
+  const setParam: SetParam = (k, v = '') => { const n = new URLSearchParams(sp); const entries = typeof k === 'string' ? { [k]: v } : k; for (const [kk, vv] of Object.entries(entries)) { if (vv) n.set(kk, vv); else n.delete(kk); } if (typeof k !== 'string' || k !== 'page') n.delete('page'); setSp(n); };
   const go = (t: string, params: Record<string, string> = {}) => setSp({ tab: t, hours, ...params });
   return (
     <>

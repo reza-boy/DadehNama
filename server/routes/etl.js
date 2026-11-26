@@ -13,7 +13,7 @@ import { STEP_TYPES } from '../etl/steps.js';
 import { FUNCTION_NAMES } from '../etl/expr.js';
 import { readFileRows } from '../etl/extract.js';
 import { inferColumns } from '../connectors/sqlwriter.js';
-import { loadPipeline, validateDefinition, previewPipeline, startRun, schedulePipeline, unschedulePipeline, isValidCron } from '../etl/runner.js';
+import { loadPipeline, validateDefinition, previewPipeline, startRun, schedulePipeline, unschedulePipeline, isValidSchedule, nextRunAt } from '../etl/runner.js';
 import { canUseConnection } from './connections.js';
 import { canUseDataset } from './datasets.js';
 import { loadDataset } from '../datasets/service.js';
@@ -31,6 +31,7 @@ function serialize(p, withDef = true) {
     definition: withDef ? parseJSON(p.definition, {}) : undefined,
     lastRun: last || null,
     datasetId: one('SELECT id FROM datasets WHERE source_pipeline_id = ?', p.id)?.id ?? null,
+    nextRunAt: p.enabled ? nextRunAt(p.id) : null,
   };
 }
 
@@ -64,7 +65,7 @@ function validate(b, user, selfId = null) {
   if (!String(b.name || '').trim()) throw badRequest('نام پایپ‌لاین الزامی است');
   const def = validateDefinition(b.definition);
   assertSources(def, user);
-  if (b.schedule && !isValidCron(b.schedule)) throw badRequest('عبارت زمان‌بندی (cron) نامعتبر است');
+  if (b.schedule && !isValidSchedule(b.schedule)) throw badRequest('زمان‌بندی نامعتبر است (عبارت cron یا قاعده شمسی مثل jalali:month_end@02:00)');
   const deps = (b.dependsOn || []).map(Number).filter((x) => x && x !== selfId);
   for (const d of deps) loadPipeline(d);
   return { def, deps };
