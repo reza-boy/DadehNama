@@ -259,6 +259,8 @@ const migrations = [
   `UPDATE settings SET value = '"سامانه هوشمند داشبورد"' WHERE key = 'orgName' AND value = '"سامانه داشبورد سازمانی"';`,
   // 5: product renamed to «داده‌نما — رصد هوشمند داده»
   `UPDATE settings SET value = '"رصد هوشمند داده"' WHERE key = 'orgName' AND value IN ('"سامانه داشبورد سازمانی"', '"سامانه هوشمند داشبورد"');`,
+  // 6: remember whether a user picked a theme, so the admin's default theme applies to everyone else
+  `ALTER TABLE users ADD COLUMN theme_chosen INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export function migrate() {
@@ -296,6 +298,14 @@ export const run = (sql, ...p) => db.prepare(sql).run(...p);
 const DEFAULT_SETTINGS = {
   appName: 'داده‌نما',
   orgName: 'رصد هوشمند داده',
+  // branding (Settings → نام و برند سامانه)
+  loginTitle: 'از داده تا داشبورد، با هوش مصنوعی',
+  loginText: 'داده‌های واحد خود را با کمک هوش مصنوعی به داشبوردهای تحلیلی تبدیل کنید و آن‌ها را با دسترسی کنترل‌شده در اختیار همکاران خود قرار دهید.',
+  supportText: '',
+  accent: 'amber',
+  accentButtons: false,
+  defaultTheme: 'dark',
+  logo: null,
   logRetentionDays: 30,
   healthCheckMinutes: 5,
   slowQueryMs: 3000,

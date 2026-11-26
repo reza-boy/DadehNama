@@ -31,7 +31,7 @@ export const PERMISSION_LABELS: Record<string, { label: string; hint: string }> 
   'roles.manage': { label: 'مدیریت نقش‌ها', hint: 'ساخت و ویرایش نقش‌ها و ماتریس مجوز' },
   'monitoring.view': { label: 'مانیتورینگ و عیب‌یابی', hint: 'دیدن لاگ پایپ‌لاین‌ها، کوئری‌ها، خطاها و سلامت پایگاه‌های داده و داشبوردها' },
   'audit.view': { label: 'گزارش رویدادها', hint: 'دیدن گزارش کامل فعالیت کاربران' },
-  'settings.manage': { label: 'تنظیمات سامانه', hint: 'تغییر سیاست رمز، مدت نشست و نام سازمان' },
+  'settings.manage': { label: 'تنظیمات سامانه', hint: 'تغییر سیاست رمز، مدت نشست، نام، لوگو و رنگ سامانه' },
 };
 
 export const AUDIT_LABELS: Record<string, string> = {
@@ -75,6 +75,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   'file.uploaded': 'آپلود فایل داده',
   'file.deleted': 'حذف فایل داده',
   'settings.updated': 'تغییر تنظیمات',
+  'settings.logo_updated': 'بارگذاری لوگو',
+  'settings.logo_removed': 'حذف لوگو',
 };
 
 export const STEP_LABELS: Record<string, { label: string; hint: string }> = {

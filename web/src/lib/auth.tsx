@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { get, post, patch, setUnauthorizedHandler } from './api';
+import { applyBranding, DEFAULT_BRANDING, type Branding } from './branding';
 
 export type Me = {
   id: number;
@@ -9,7 +10,7 @@ export type Me = {
   department: string | null;
   mustChangePassword: boolean;
   locale: string;
-  theme: 'light' | 'dark';
+  theme: 'light' | 'dark' | null;
   roles: { id: number; name: string }[];
   permissions: string[];
 };
@@ -19,7 +20,8 @@ type Ctx = {
   loading: boolean;
   orgName: string;
   appName: string;
-  setBranding: (b: { appName: string; orgName: string }) => void;
+  branding: Branding;
+  setBranding: (b: Partial<Branding>) => void;
   can: (...perms: string[]) => boolean;
   canAny: (...perms: string[]) => boolean;
   login: (login: string, password: string) => Promise<Me>;
@@ -35,20 +37,19 @@ export const useAuth = () => React.useContext(AuthCtx);
 
 function applyTheme(t: 'light' | 'dark') {
   document.documentElement.setAttribute('data-theme', t === 'light' ? 'paper' : 'graphite');
-  try { localStorage.setItem('prism-theme', t); } catch { /* storage unavailable */ }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = React.useState<Me | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [orgName, setOrgName] = React.useState('رصد هوشمند داده');
-  const [appName, setAppName] = React.useState('داده‌نما');
-  React.useEffect(() => { document.title = `${appName} | ${orgName}`; }, [appName, orgName]);
-  const [theme, setThemeState] = React.useState<'light' | 'dark'>(() => {
-    try { return (localStorage.getItem('prism-theme') as 'light' | 'dark') || 'dark'; } catch { return 'dark'; }
-  });
+  const [branding, setBrandingState] = React.useState<Branding>(DEFAULT_BRANDING);
+  const { appName, orgName } = branding;
+  // A theme the user picked on this device wins; otherwise the admin's default applies.
+  const storedTheme = React.useRef<'light' | 'dark' | null>((() => { try { return localStorage.getItem('prism-theme') as 'light' | 'dark' | null; } catch { return null; } })());
+  const [theme, setThemeState] = React.useState<'light' | 'dark'>(storedTheme.current || 'dark');
 
   React.useEffect(() => applyTheme(theme), [theme]);
+  React.useEffect(() => applyBranding(branding, theme), [branding, theme]);
 
   const refresh = React.useCallback(async () => {
     try {
@@ -64,7 +65,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     setUnauthorizedHandler(() => setMe(null));
-    get('/auth/config').then((c) => { setOrgName(c.orgName); if (c.appName) setAppName(c.appName); }).catch(() => {});
+    get<Branding>('/auth/config').then((c) => {
+      setBrandingState({ ...DEFAULT_BRANDING, ...c });
+      if (!storedTheme.current && c.defaultTheme) setThemeState(c.defaultTheme);
+    }).catch(() => {});
     refresh();
   }, [refresh]);
 
@@ -75,7 +79,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       orgName,
       appName,
-      setBranding: (b) => { setAppName(b.appName); setOrgName(b.orgName); },
+      branding,
+      setBranding: (b) => setBrandingState((cur) => ({ ...cur, ...b })),
       can: (...p) => p.every((x) => perms.has(x)),
       canAny: (...p) => p.some((x) => perms.has(x)),
       login: async (login, password) => {
@@ -93,10 +98,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       theme,
       setTheme: (t) => {
         setThemeState(t);
+        storedTheme.current = t;
+        try { localStorage.setItem('prism-theme', t); } catch { /* storage unavailable */ }
         if (me) patch('/auth/profile', { theme: t }).catch(() => {});
       },
     };
-  }, [me, loading, orgName, appName, refresh, theme]);
+  }, [me, loading, branding, orgName, appName, refresh, theme]);
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }

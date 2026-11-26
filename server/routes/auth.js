@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { publicBranding, logoFile } from '../lib/branding.js';
 import { one, run, getSettings } from '../store.js';
 import { HttpError, badRequest } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
@@ -70,7 +71,21 @@ publicAuth.post('/logout', (req, res) => {
 
 publicAuth.get('/config', (_req, res) => {
   const s = getSettings();
-  res.json({ appName: s.appName, orgName: s.orgName, defaultLocale: s.defaultLocale, passwordMinLength: s.passwordMinLength });
+  res.json({ ...publicBranding(s), defaultLocale: s.defaultLocale, passwordMinLength: s.passwordMinLength });
+});
+
+/** Organisation logo (public: shown on the login page). Served inert: SVG cannot run scripts here. */
+publicAuth.get('/logo', (_req, res) => {
+  const f = logoFile();
+  if (!f) return res.status(404).end();
+  res.set({
+    'Content-Type': f.type,
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    'Cross-Origin-Resource-Policy': 'same-origin',
+  });
+  res.sendFile(f.file);
 });
 
 auth.use(authenticate);
@@ -94,9 +109,10 @@ auth.post('/change-password', async (req, res) => {
 auth.patch('/profile', (req, res) => {
   const { fullName, locale, theme } = req.body || {};
   if (fullName !== undefined && !String(fullName).trim()) throw badRequest('نام نمی‌تواند خالی باشد');
-  run(`UPDATE users SET full_name = COALESCE(?, full_name), locale = COALESCE(?, locale), theme = COALESCE(?, theme), updated_at = datetime('now') WHERE id = ?`,
+  run(`UPDATE users SET full_name = COALESCE(?, full_name), locale = COALESCE(?, locale), theme = COALESCE(?, theme), theme_chosen = CASE WHEN ? IS NULL THEN theme_chosen ELSE 1 END, updated_at = datetime('now') WHERE id = ?`,
     fullName ? String(fullName).trim().slice(0, 120) : null,
     ['fa', 'en'].includes(locale) ? locale : null,
+    ['light', 'dark'].includes(theme) ? theme : null,
     ['light', 'dark'].includes(theme) ? theme : null,
     req.user.id);
   res.json({ user: serializeMe(loadUserContext(req.user.id)) });

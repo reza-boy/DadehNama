@@ -80,6 +80,7 @@ chart.on('click', p => Prism.setFilter('region', p.name));
 |---|---|
 | `Prism.user()` | کاربر بیننده |
 | `Prism.theme()` | تم فعلی |
+| `Prism.accent()` | رنگ شاخص سازمان (مثلاً `#2DD4BF`) که مدیر در تنظیمات انتخاب کرده؛ در CSS هم به صورت `var(--prism-accent)` در دسترس است |
 | `Prism.notify(message, level)` | نمایش اعلان در پلتفرم. `level`: `info`، `success`، `warning`، `error` |
 
 ## قالب‌بندی فارسی: `Prism.format`

@@ -50,7 +50,7 @@ export function loadUserContext(userId) {
     status: user.status,
     mustChangePassword: !!user.must_change_password,
     locale: user.locale,
-    theme: user.theme,
+    theme: user.theme_chosen ? user.theme : null,
     tokenVersion: user.token_version,
     roles: roles.map((r) => ({ id: r.id, name: r.name })),
     roleIds: roles.map((r) => r.id),

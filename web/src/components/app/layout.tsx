@@ -7,6 +7,7 @@ import {
 import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu } from '@/components/ui/dropdown-menu';
+import { BrandMark } from './brand';
 import { cn, fa } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { get, post } from '@/lib/api';
@@ -35,14 +36,10 @@ const NAV: { title?: string; items: NavItem[] }[] = [
   ] },
 ];
 
-function Brand({ orgName, appName }: { orgName: string; appName: string }) {
+function Brand({ orgName, appName, logoUrl }: { orgName: string; appName: string; logoUrl: string | null }) {
   return (
     <div className="flex items-center gap-2.5">
-      <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden="true">
-        <rect width="32" height="32" rx="8" className="fill-foreground" />
-        <path d="M16 7 25 24H7Z" fill="none" className="stroke-brand" strokeWidth="2.5" strokeLinejoin="round" />
-        <path d="M16 7v17" className="stroke-background" strokeWidth="2" opacity=".75" />
-      </svg>
+      <BrandMark logoUrl={logoUrl} className="size-8" alt={`لوگوی ${appName}`} />
       <div className="min-w-0 leading-5">
         <div className="truncate text-sm font-bold">{appName}</div>
         <div className="truncate text-[11px] text-muted-foreground">{orgName}</div>
@@ -117,7 +114,7 @@ function Notifications() {
 }
 
 export function AppLayout() {
-  const { me, orgName, appName, logout, theme, setTheme } = useAuth();
+  const { me, orgName, appName, branding, logout, theme, setTheme } = useAuth();
   const nav = useNavigate();
   const [drawer, setDrawer] = React.useState(false);
   const loc = useLocation();
@@ -127,7 +124,7 @@ export function AppLayout() {
     <div className="min-h-dvh lg:grid lg:grid-cols-[256px_1fr]">
       {/* Desktop sidebar — inline-start (right) */}
       <div className="sticky top-0 hidden h-dvh p-3 lg:block">
-        <Sidebar className="h-full w-full overflow-y-auto" header={<Brand orgName={orgName} appName={appName} />}
+        <Sidebar className="h-full w-full overflow-y-auto" header={<Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} />}
           footer={<p className="pb-1 text-[11px] text-muted-foreground">نسخه ۱٫۰</p>}>
           <Nav />
         </Sidebar>
@@ -139,7 +136,7 @@ export function AppLayout() {
           <div className="absolute inset-0 bg-black/60" onClick={() => setDrawer(false)} />
           <div className="absolute inset-y-0 start-0 w-72 p-3">
             <Sidebar className="h-full w-full overflow-y-auto shadow-overlay" header={
-              <div className="flex items-center justify-between"><Brand orgName={orgName} appName={appName} /><Button variant="ghost" size="icon" aria-label="بستن منو" onClick={() => setDrawer(false)}><X className="size-5" /></Button></div>
+              <div className="flex items-center justify-between"><Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} /><Button variant="ghost" size="icon" aria-label="بستن منو" onClick={() => setDrawer(false)}><X className="size-5" /></Button></div>
             }>
               <Nav onNavigate={() => setDrawer(false)} />
             </Sidebar>
@@ -150,7 +147,7 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border bg-background/85 px-4 backdrop-blur lg:px-8">
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label="باز کردن منو" onClick={() => setDrawer(true)}><Menu className="size-5" /></Button>
-          <div className="lg:hidden"><Brand orgName={orgName} appName={appName} /></div>
+          <div className="lg:hidden"><Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} /></div>
           <div className="flex-1" />
           <Button variant="ghost" size="icon" aria-label={theme === 'dark' ? 'حالت روشن' : 'حالت تیره'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
             {theme === 'dark' ? <Sun className="size-5" strokeWidth={1.5} /> : <Moon className="size-5" strokeWidth={1.5} />}

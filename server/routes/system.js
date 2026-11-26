@@ -4,6 +4,8 @@ import { badRequest, parseJSON } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { requirePerm, requireAnyPerm, can } from '../auth/session.js';
 import { dashboardAccess } from './dashboards.js';
+import multer from 'multer';
+import { ACCENTS, LOGO_MAX_BYTES, sniffLogo, saveLogo, removeLogo } from '../lib/branding.js';
 
 export const system = Router();
 
@@ -41,9 +43,42 @@ system.patch('/settings', requirePerm('settings.manage'), (req, res) => {
   num('passwordMinLength', 6, 64);
   num('lockoutThreshold', 3, 20);
   num('lockoutMinutes', 1, 1440);
+  const text = (k, max, { required = false, label } = {}) => {
+    if (b[k] === undefined) return;
+    const v = String(b[k] ?? '').trim();
+    if (required && !v) throw badRequest(`${label} الزامی است`);
+    patch[k] = v.slice(0, max);
+  };
+  text('loginTitle', 80, { required: true, label: 'عنوان صفحه ورود' });
+  text('loginText', 300);
+  text('supportText', 160);
+  if (b.accent !== undefined) { if (!ACCENTS.includes(b.accent)) throw badRequest('رنگ انتخاب‌شده معتبر نیست'); patch.accent = b.accent; }
+  if (b.accentButtons !== undefined) patch.accentButtons = !!b.accentButtons;
+  if (b.defaultTheme !== undefined) patch.defaultTheme = b.defaultTheme === 'light' ? 'light' : 'dark';
   if (b.defaultLocale !== undefined) patch.defaultLocale = b.defaultLocale === 'en' ? 'en' : 'fa';
   setSettings(patch);
   audit(req, 'settings.updated', 'settings', null, patch);
+  res.json({ settings: getSettings() });
+});
+
+const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: LOGO_MAX_BYTES, files: 1 } });
+
+system.post('/branding/logo', requirePerm('settings.manage'), (req, res, next) => {
+  logoUpload.single('file')(req, res, (err) => (err?.code === 'LIMIT_FILE_SIZE' ? next(badRequest('حجم لوگو باید کمتر از ۵۱۲ کیلوبایت باشد')) : next(err)));
+}, (req, res) => {
+  if (!req.file) throw badRequest('فایل لوگو ارسال نشده است');
+  const ext = sniffLogo(req.file.buffer);
+  if (!ext) throw badRequest('قالب لوگو پشتیبانی نمی‌شود؛ PNG، JPG، WebP یا SVG بارگذاری کنید');
+  const logo = saveLogo(req.file.buffer, ext);
+  setSettings({ logo });
+  audit(req, 'settings.logo_updated', 'settings', null, { type: ext, bytes: req.file.size });
+  res.json({ settings: getSettings() });
+});
+
+system.delete('/branding/logo', requirePerm('settings.manage'), (req, res) => {
+  removeLogo();
+  setSettings({ logo: null });
+  audit(req, 'settings.logo_removed', 'settings', null);
   res.json({ settings: getSettings() });
 });
 

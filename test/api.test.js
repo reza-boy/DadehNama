@@ -32,7 +32,7 @@ function client() {
     try { json = JSON.parse(text); } catch { json = text; }
     return { status: r.status, body: json };
   };
-  return { get: (p) => call('GET', p), post: (p, b = {}, o) => call('POST', p, b, o), patch: (p, b) => call('PATCH', p, b), put: (p, b) => call('PUT', p, b), del: (p) => call('DELETE', p) };
+  return { cookie: () => cookie, get: (p) => call('GET', p), post: (p, b = {}, o) => call('POST', p, b, o), patch: (p, b) => call('PATCH', p, b), put: (p, b) => call('PUT', p, b), del: (p) => call('DELETE', p) };
 }
 
 let admin;
@@ -261,4 +261,43 @@ test('admin can change the platform name and tagline; only settings.manage may',
   const { c } = await makeUser('brand_viewer', 'بیننده');
   assert.equal((await c.patch('/api/system/settings', { appName: 'x' })).status, 403);
   await a.patch('/api/system/settings', { appName: 'داده‌نما', orgName: 'رصد هوشمند داده' });
+});
+
+test('branding: logo upload is sniffed and served inert; palette, login texts and default theme are validated', async () => {
+  const a = await adminClient();
+  const up = async (buf, name) => {
+    const fd = new FormData(); fd.append('file', new Blob([buf]), name);
+    const r = await fetch(base + '/api/system/branding/logo', { method: 'POST', headers: { cookie: a.cookie(), 'X-Prism-CSRF': '1' }, body: fd });
+    return { status: r.status, body: await r.json() };
+  };
+  // HTML renamed to .png is refused (content is sniffed, not the extension)
+  assert.equal((await up('<html><script>alert(1)</script></html>', 'logo.png')).status, 400);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script><rect width="10" height="10"/></svg>';
+  const ok = await up(svg, 'logo.svg');
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  const cfg = (await client().get('/api/auth/config')).body;
+  assert.match(cfg.logoUrl, /^\/api\/auth\/logo\?v=\d+$/);
+  const logo = await fetch(base + cfg.logoUrl);
+  assert.equal(logo.status, 200);
+  assert.equal(logo.headers.get('content-type'), 'image/svg+xml');
+  assert.match(logo.headers.get('content-security-policy'), /sandbox/);
+  assert.equal(logo.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal((await up(Buffer.alloc(600 * 1024, 1), 'big.png')).status, 400);
+
+  assert.equal((await a.patch('/api/system/settings', { accent: 'neon' })).status, 400);
+  assert.equal((await a.patch('/api/system/settings', { loginTitle: '  ' })).status, 400);
+  const r = await a.patch('/api/system/settings', { accent: 'turquoise', accentButtons: true, defaultTheme: 'light', supportText: 'داخلی ۲۴۵۰' });
+  assert.equal(r.status, 200);
+  const c2 = (await client().get('/api/auth/config')).body;
+  assert.equal(c2.accent, 'turquoise'); assert.equal(c2.accentButtons, true); assert.equal(c2.defaultTheme, 'light'); assert.equal(c2.supportText, 'داخلی ۲۴۵۰');
+
+  // a user who never picked a theme reports none (so the admin default applies); picking one sticks
+  const { c } = await makeUser('theme_user', 'بیننده داشبورد');
+  assert.equal((await c.get('/api/auth/me')).body.user.theme, null);
+  await c.patch('/api/auth/profile', { theme: 'dark' });
+  assert.equal((await c.get('/api/auth/me')).body.user.theme, 'dark');
+
+  assert.equal((await a.del('/api/system/branding/logo')).status, 200);
+  assert.equal((await client().get('/api/auth/config')).body.logoUrl, null);
+  await a.patch('/api/system/settings', { accent: 'amber', accentButtons: false, defaultTheme: 'dark', supportText: '' });
 });

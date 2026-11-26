@@ -5,9 +5,10 @@ import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import { Input, Field } from '@/components/ui/input';
 import { ErrorBox } from '@/components/app/common';
+import { BrandMark } from '@/components/app/brand';
 
 export default function LoginPage() {
-  const { me, login, orgName, appName } = useAuth();
+  const { me, login, orgName, appName, branding } = useAuth();
   const nav = useNavigate();
   const loc = useLocation() as { state?: { from?: string } };
   const [form, setForm] = React.useState({ login: '', password: '' });
@@ -36,11 +37,7 @@ export default function LoginPage() {
       <div className="flex items-center justify-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm space-y-6" noValidate>
           <div className="space-y-2">
-            <svg viewBox="0 0 32 32" className="size-11" aria-hidden="true">
-              <rect width="32" height="32" rx="8" className="fill-foreground" />
-              <path d="M16 7 25 24H7Z" fill="none" className="stroke-brand" strokeWidth="2.5" strokeLinejoin="round" />
-              <path d="M16 7v17" className="stroke-background" strokeWidth="2" opacity=".75" />
-            </svg>
+            <BrandMark logoUrl={branding.logoUrl} className="size-11" alt={`لوگوی ${appName}`} />
             <h1 className="font-display text-2xl">ورود به {appName}</h1>
             <p className="text-sm text-muted-foreground">{orgName}</p>
           </div>
@@ -64,12 +61,13 @@ export default function LoginPage() {
             {!busy && <ArrowLeft className="size-4" />}
           </Button>
           <p className="text-xs leading-6 text-muted-foreground">پس از چند تلاش ناموفق، حساب برای مدتی قفل می‌شود. اگر رمز خود را فراموش کرده‌اید، از مدیر سامانه بخواهید آن را بازنشانی کند.</p>
+          {branding.supportText && <p className="rounded-control border border-border px-3 py-2 text-xs leading-6 text-muted-foreground">{branding.supportText}</p>}
         </form>
       </div>
-      <aside className="relative hidden overflow-hidden border-s border-border bg-card lg:block" aria-hidden="true">
+      <aside className="relative hidden overflow-hidden border-s border-border bg-card lg:block">
         <div className="absolute inset-0 opacity-60 [background-image:linear-gradient(var(--border)_1px,transparent_1px),linear-gradient(90deg,var(--border)_1px,transparent_1px)] [background-size:40px_40px]" />
         <div className="relative flex h-full flex-col justify-end gap-6 p-12">
-          <div className="grid grid-cols-3 items-end gap-3">
+          <div className="grid grid-cols-3 items-end gap-3" aria-hidden="true">
             {[42, 68, 54, 88, 61, 96].map((h, i) => (
               <div key={i} className="rounded-t-md bg-foreground/10" style={{ height: `${h * 1.6}px` }}>
                 {i === 5 && <div className="h-full rounded-t-md bg-brand/80" />}
@@ -77,8 +75,8 @@ export default function LoginPage() {
             ))}
           </div>
           <div className="space-y-2">
-            <p className="font-display text-xl">از داده تا داشبورد، با هوش مصنوعی</p>
-            <p className="max-w-md text-sm text-muted-foreground">داده‌های واحد خود را با کمک هوش مصنوعی به داشبوردهای تحلیلی تبدیل کنید و آن‌ها را با دسترسی کنترل‌شده در اختیار همکاران خود قرار دهید.</p>
+            <p className="font-display text-xl">{branding.loginTitle}</p>
+            {branding.loginText && <p className="max-w-md text-sm leading-7 text-muted-foreground">{branding.loginText}</p>}
           </div>
         </div>
       </aside>

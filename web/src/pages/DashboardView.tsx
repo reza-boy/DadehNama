@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, RefreshCw, Maximize2, Minimize2, Settings2, Sun, Moon, FilterX, Timer } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { accentTone } from '@/lib/branding';
 import { get, post } from '@/lib/api';
 import { cn, fa } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -65,7 +66,8 @@ export default function DashboardViewPage() {
   const [sp] = useSearchParams();
   const kiosk = sp.get('kiosk') === '1';
   const previewVersion = sp.get('version');
-  const { theme, setTheme, appName } = useAuth();
+  const { theme, setTheme, appName, branding } = useAuth();
+  const accent = accentTone(branding.accent, theme).brand;
   const { me } = useAuth();
   const { toast } = useToast();
   const frame = React.useRef<HTMLIFrameElement>(null);
@@ -114,7 +116,7 @@ export default function DashboardViewPage() {
         setLoaded(true);
         send({ type: 'init', payload: {
           user: { fullName: me?.fullName, username: me?.username, department: me?.department },
-          theme, locale: 'fa', filters: toParams(filtersRef.current, view.manifest.filters), manifest: view.manifest, dashboard: view.dashboard,
+          theme, accent, locale: 'fa', filters: toParams(filtersRef.current, view.manifest.filters), manifest: view.manifest, dashboard: view.dashboard,
         } });
       } else if (m.type === 'request' && m.method === 'data') {
         try {
@@ -145,7 +147,7 @@ export default function DashboardViewPage() {
     if (firstFilters.current) { firstFilters.current = false; return; }
     if (view && loaded) send({ type: 'filters', payload: toParams(filters, view.manifest.filters) });
   }, [filters]); // eslint-disable-line react-hooks/exhaustive-deps
-  React.useEffect(() => { if (loaded) send({ type: 'theme', payload: theme }); }, [theme, loaded, send]);
+  React.useEffect(() => { if (loaded) { send({ type: 'theme', payload: theme }); send({ type: 'accent', payload: accent }); } }, [theme, accent, loaded, send]);
 
   const refresh = React.useCallback(() => { send({ type: 'refresh' }); setLastRefresh(Date.now()); }, [send]);
   React.useEffect(() => {

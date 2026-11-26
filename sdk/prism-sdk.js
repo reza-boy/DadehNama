@@ -64,12 +64,17 @@
       } else if (m.type === 'init') {
         context = m.payload;
         applyTheme(context.theme);
+        applyAccent(context.accent);
         readyResolve(context);
       } else if (m.type === 'filters') {
         if (context) context.filters = m.payload;
         emit('filters', m.payload);
       } else if (m.type === 'refresh') {
         emit('refresh');
+      } else if (m.type === 'accent') {
+        if (context) context.accent = m.payload;
+        applyAccent(m.payload);
+        emit('theme', context && context.theme);
       } else if (m.type === 'theme') {
         if (context) context.theme = m.payload;
         applyTheme(m.payload);
@@ -114,6 +119,11 @@
       readyResolve(context);
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  }
+
+  /** The organisation's accent colour (hex) as --prism-accent, so dashboards can match the platform. */
+  function applyAccent(color) {
+    if (color && /^#[0-9a-f]{6}$/i.test(color) && document.documentElement) document.documentElement.style.setProperty('--prism-accent', color);
   }
 
   function applyTheme(theme) {
@@ -183,6 +193,8 @@
     onThemeChange: function (cb) { listeners.theme.push(cb); },
     user: function () { return context && context.user; },
     theme: function () { return context && context.theme; },
+    /** Organisation accent colour (hex, e.g. '#2DD4BF'), or null in mock mode. */
+    accent: function () { return (context && context.accent) || null; },
     /** Show a toast in the platform UI. level: info | success | warning | error */
     notify: function (message, level) { if (inPlatform) send('notify', { message: String(message), level: level || 'info' }); else console.info('[Prism notify]', message); },
     format: format,
