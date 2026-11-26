@@ -65,7 +65,7 @@ export default function DashboardViewPage() {
   const [sp] = useSearchParams();
   const kiosk = sp.get('kiosk') === '1';
   const previewVersion = sp.get('version');
-  const { theme, setTheme } = useAuth();
+  const { theme, setTheme, appName } = useAuth();
   const { me } = useAuth();
   const { toast } = useToast();
   const frame = React.useRef<HTMLIFrameElement>(null);
@@ -84,7 +84,7 @@ export default function DashboardViewPage() {
     setView(null);
     setLoaded(false);
     get<View>(`/dashboards/${id}/view${previewVersion ? `?version=${previewVersion}` : ''}`)
-      .then((v) => { setView(v); setFilters(initialFilters(v.manifest.filters)); document.title = `${v.dashboard.title} | داده‌نما`; })
+      .then((v) => { setView(v); setFilters(initialFilters(v.manifest.filters)); document.title = `${v.dashboard.title} | ${appName}`; })
       .catch(setError);
   }, [id, previewVersion]);
 

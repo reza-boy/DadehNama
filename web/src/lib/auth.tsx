@@ -18,6 +18,8 @@ type Ctx = {
   me: Me | null;
   loading: boolean;
   orgName: string;
+  appName: string;
+  setBranding: (b: { appName: string; orgName: string }) => void;
   can: (...perms: string[]) => boolean;
   canAny: (...perms: string[]) => boolean;
   login: (login: string, password: string) => Promise<Me>;
@@ -40,6 +42,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = React.useState<Me | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [orgName, setOrgName] = React.useState('رصد هوشمند داده');
+  const [appName, setAppName] = React.useState('داده‌نما');
+  React.useEffect(() => { document.title = `${appName} | ${orgName}`; }, [appName, orgName]);
   const [theme, setThemeState] = React.useState<'light' | 'dark'>(() => {
     try { return (localStorage.getItem('prism-theme') as 'light' | 'dark') || 'dark'; } catch { return 'dark'; }
   });
@@ -60,7 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     setUnauthorizedHandler(() => setMe(null));
-    get('/auth/config').then((c) => { setOrgName(c.orgName); document.title = `داده‌نما | ${c.orgName}`; }).catch(() => {});
+    get('/auth/config').then((c) => { setOrgName(c.orgName); if (c.appName) setAppName(c.appName); }).catch(() => {});
     refresh();
   }, [refresh]);
 
@@ -70,6 +74,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       me,
       loading,
       orgName,
+      appName,
+      setBranding: (b) => { setAppName(b.appName); setOrgName(b.orgName); },
       can: (...p) => p.every((x) => perms.has(x)),
       canAny: (...p) => p.some((x) => perms.has(x)),
       login: async (login, password) => {
@@ -90,7 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (me) patch('/auth/profile', { theme: t }).catch(() => {});
       },
     };
-  }, [me, loading, orgName, refresh, theme]);
+  }, [me, loading, orgName, appName, refresh, theme]);
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }

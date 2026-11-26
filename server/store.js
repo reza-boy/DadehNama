@@ -294,6 +294,7 @@ export const all = (sql, ...p) => db.prepare(sql).all(...p);
 export const run = (sql, ...p) => db.prepare(sql).run(...p);
 
 const DEFAULT_SETTINGS = {
+  appName: 'داده‌نما',
   orgName: 'رصد هوشمند داده',
   logRetentionDays: 30,
   healthCheckMinutes: 5,

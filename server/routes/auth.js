@@ -70,7 +70,7 @@ publicAuth.post('/logout', (req, res) => {
 
 publicAuth.get('/config', (_req, res) => {
   const s = getSettings();
-  res.json({ orgName: s.orgName, defaultLocale: s.defaultLocale, passwordMinLength: s.passwordMinLength });
+  res.json({ appName: s.appName, orgName: s.orgName, defaultLocale: s.defaultLocale, passwordMinLength: s.passwordMinLength });
 });
 
 auth.use(authenticate);

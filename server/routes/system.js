@@ -29,7 +29,8 @@ system.get('/settings', requirePerm('settings.manage'), (_req, res) => res.json(
 system.patch('/settings', requirePerm('settings.manage'), (req, res) => {
   const b = req.body || {};
   const patch = {};
-  if (b.orgName !== undefined) { if (!String(b.orgName).trim()) throw badRequest('نام سازمان الزامی است'); patch.orgName = String(b.orgName).trim().slice(0, 120); }
+  if (b.appName !== undefined) { if (!String(b.appName).trim()) throw badRequest('نام سامانه الزامی است'); patch.appName = String(b.appName).trim().slice(0, 60); }
+  if (b.orgName !== undefined) { if (!String(b.orgName).trim()) throw badRequest('زیرعنوان سامانه الزامی است'); patch.orgName = String(b.orgName).trim().slice(0, 120); }
   const num = (k, min, max) => {
     if (b[k] === undefined) return;
     const n = Number(b[k]);

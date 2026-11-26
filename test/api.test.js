@@ -247,3 +247,18 @@ test('Jalali period parameters filter warehouse dates; Jalali pipeline schedules
   assert.match(p.body.pipeline.nextRunAt, /T22:30:00\.000Z$|T22:30:00Z$/, 'end of a Jalali month at 02:00 Tehran');
   assert.equal((await a.post('/api/etl/pipelines', { name: 'bad', schedule: 'jalali:month_end', definition: { source: { kind: 'connection', connectionId: conn.id, query: 'SELECT 1' }, steps: [], target: { table: 'jy' } } })).status, 400);
 });
+
+test('admin can change the platform name and tagline; only settings.manage may', async () => {
+  const a = await adminClient();
+  const pub = client();
+  assert.deepEqual(((await pub.get('/api/auth/config')).body), { ...(await pub.get('/api/auth/config')).body, appName: 'داده‌نما', orgName: 'رصد هوشمند داده' });
+  assert.equal((await a.patch('/api/system/settings', { appName: '   ' })).status, 400);
+  const r = await a.patch('/api/system/settings', { appName: 'نمای داده بانک', orgName: 'داشبوردهای مدیریتی' });
+  assert.equal(r.status, 200);
+  const cfg = (await pub.get('/api/auth/config')).body;
+  assert.equal(cfg.appName, 'نمای داده بانک');
+  assert.equal(cfg.orgName, 'داشبوردهای مدیریتی');
+  const { c } = await makeUser('brand_viewer', 'بیننده');
+  assert.equal((await c.patch('/api/system/settings', { appName: 'x' })).status, 403);
+  await a.patch('/api/system/settings', { appName: 'داده‌نما', orgName: 'رصد هوشمند داده' });
+});

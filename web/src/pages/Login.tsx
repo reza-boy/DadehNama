@@ -7,7 +7,7 @@ import { Input, Field } from '@/components/ui/input';
 import { ErrorBox } from '@/components/app/common';
 
 export default function LoginPage() {
-  const { me, login, orgName } = useAuth();
+  const { me, login, orgName, appName } = useAuth();
   const nav = useNavigate();
   const loc = useLocation() as { state?: { from?: string } };
   const [form, setForm] = React.useState({ login: '', password: '' });
@@ -41,7 +41,7 @@ export default function LoginPage() {
               <path d="M16 7 25 24H7Z" fill="none" className="stroke-brand" strokeWidth="2.5" strokeLinejoin="round" />
               <path d="M16 7v17" className="stroke-background" strokeWidth="2" opacity=".75" />
             </svg>
-            <h1 className="font-display text-2xl">ورود به داده‌نما</h1>
+            <h1 className="font-display text-2xl">ورود به {appName}</h1>
             <p className="text-sm text-muted-foreground">{orgName}</p>
           </div>
           <ErrorBox error={error} />
