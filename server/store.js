@@ -380,11 +380,16 @@ const DEFAULT_SETTINGS = {
   loginTitle: 'از داده تا داشبورد، با هوش مصنوعی',
   loginText: 'داده‌های واحد خود را با کمک هوش مصنوعی به داشبوردهای تحلیلی تبدیل کنید و آن‌ها را با دسترسی کنترل‌شده در اختیار همکاران خود قرار دهید.',
   supportText: '',
+  loginPortalLabel: 'درگاه ورود سازمانی',
+  loginHeadline: 'داده‌ها در گردش‌اند.',
+  loginSubheadline: 'از منابع پراکنده، تا یک تصویر روشن و یکپارچه',
+  loginPulseLabel: 'نبض داده',
+  loginFooter: 'تصمیم روشن، بر پایه داده',
   loginNews: true,            // news feed beside the login form
   loginNewDashboards: true,   // include dashboards newly published in public sections
-  accent: 'amber',
-  accentButtons: false,
-  defaultTheme: 'dark',
+  accent: 'dadehnama',
+  accentButtons: true,
+  defaultTheme: 'light',
   logo: null,
   // AI service for the dashboard studio (Settings → هوش مصنوعی)
   aiProvider: 'template',

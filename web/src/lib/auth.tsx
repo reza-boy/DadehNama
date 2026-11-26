@@ -27,7 +27,7 @@ type Ctx = {
   setBranding: (b: Partial<Branding>) => void;
   can: (...perms: string[]) => boolean;
   canAny: (...perms: string[]) => boolean;
-  login: (login: string, password: string) => Promise<Me>;
+  login: (login: string, password: string, remember?: boolean) => Promise<Me>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   setMe: (m: Me) => void;
@@ -87,8 +87,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setBranding: (b) => setBrandingState((cur) => ({ ...cur, ...b })),
       can: (...p) => p.every((x) => perms.has(x)),
       canAny: (...p) => p.some((x) => perms.has(x)),
-      login: async (login, password) => {
-        const r = await post<{ user: Me }>('/auth/login', { login, password });
+      login: async (login, password, remember = true) => {
+        const r = await post<{ user: Me }>('/auth/login', { login, password, remember });
         setMe(r.user);
         if (r.user.theme) setThemeState(r.user.theme);
         return r.user;

@@ -4,7 +4,7 @@ import { config } from '../config.js';
 import { getSettings } from '../store.js';
 
 /** Colour palettes offered in Settings; the panel holds the actual colours (web/src/lib/branding.ts). */
-export const ACCENTS = ['amber', 'turquoise', 'lapis', 'emerald', 'pomegranate', 'violet', 'saffron', 'rose'];
+export const ACCENTS = ['dadehnama', 'amber', 'turquoise', 'lapis', 'emerald', 'pomegranate', 'violet', 'saffron', 'rose'];
 export const LOGO_MAX_BYTES = 512 * 1024;
 const dir = path.join(config.dataDir, 'branding');
 export const LOGO_TYPES = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' };
@@ -42,7 +42,8 @@ export function logoFile() {
 export function publicBranding(s = getSettings()) {
   return {
     appName: s.appName, orgName: s.orgName, loginTitle: s.loginTitle, loginText: s.loginText, supportText: s.supportText,
-    accent: ACCENTS.includes(s.accent) ? s.accent : 'amber', accentButtons: !!s.accentButtons,
+    loginPortalLabel: s.loginPortalLabel, loginHeadline: s.loginHeadline, loginSubheadline: s.loginSubheadline, loginPulseLabel: s.loginPulseLabel, loginFooter: s.loginFooter,
+    accent: ACCENTS.includes(s.accent) ? s.accent : 'dadehnama', accentButtons: !!s.accentButtons,
     defaultTheme: s.defaultTheme === 'light' ? 'light' : 'dark',
     loginNews: s.loginNews !== false,
     logoUrl: s.logo?.v ? `/api/auth/logo?v=${s.logo.v}` : null,

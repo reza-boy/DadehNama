@@ -62,6 +62,12 @@ system.patch('/settings', requirePerm('settings.manage'), (req, res) => {
   text('loginTitle', 80, { required: true, label: 'عنوان صفحه ورود' });
   text('loginText', 300);
   text('supportText', 160);
+  text('loginPortalLabel', 60);
+  text('loginHeadline', 80);
+  text('loginSubheadline', 160);
+  text('loginPulseLabel', 40);
+  text('loginFooter', 80);
+
   if (b.accent !== undefined) { if (!ACCENTS.includes(b.accent)) throw badRequest('رنگ انتخاب‌شده معتبر نیست'); patch.accent = b.accent; }
   if (b.accentButtons !== undefined) patch.accentButtons = !!b.accentButtons;
   if (b.loginNews !== undefined) patch.loginNews = !!b.loginNews;

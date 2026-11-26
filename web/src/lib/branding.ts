@@ -10,6 +10,11 @@ export type Branding = {
   loginTitle: string;
   loginText: string;
   supportText: string;
+  loginPortalLabel: string;
+  loginHeadline: string;
+  loginSubheadline: string;
+  loginPulseLabel: string;
+  loginFooter: string;
   accent: AccentId;
   accentButtons: boolean;
   defaultTheme: 'light' | 'dark';
@@ -17,12 +22,13 @@ export type Branding = {
   loginNews?: boolean;
 };
 
-export type AccentId = 'amber' | 'turquoise' | 'lapis' | 'emerald' | 'pomegranate' | 'violet' | 'saffron' | 'rose';
+export type AccentId = 'dadehnama' | 'amber' | 'turquoise' | 'lapis' | 'emerald' | 'pomegranate' | 'violet' | 'saffron' | 'rose';
 
 type Tone = { brand: string; fg: string };
 export type Accent = { id: AccentId; label: string; dark: Tone; light: Tone };
 
 export const ACCENTS: Accent[] = [
+  { id: 'dadehnama', label: 'فیروزه و شن (پیش‌فرض)', dark: { brand: '#6BD2C4', fg: '#0F2E2A' }, light: { brand: '#0F8B83', fg: '#FFFFFF' } },
   { id: 'amber', label: 'کهربا', dark: { brand: '#F5A524', fg: '#2B1A04' }, light: { brand: '#C2410C', fg: '#FFFFFF' } },
   { id: 'turquoise', label: 'فیروزه', dark: { brand: '#2DD4BF', fg: '#042F2C' }, light: { brand: '#0F766E', fg: '#FFFFFF' } },
   { id: 'lapis', label: 'لاجورد', dark: { brand: '#60A5FA', fg: '#0B1B3A' }, light: { brand: '#1D4ED8', fg: '#FFFFFF' } },
@@ -39,9 +45,14 @@ export const DEFAULT_BRANDING: Branding = {
   loginTitle: 'از داده تا داشبورد، با هوش مصنوعی',
   loginText: 'داده‌های واحد خود را با کمک هوش مصنوعی به داشبوردهای تحلیلی تبدیل کنید و آن‌ها را با دسترسی کنترل‌شده در اختیار همکاران خود قرار دهید.',
   supportText: '',
-  accent: 'amber',
-  accentButtons: false,
-  defaultTheme: 'dark',
+  loginPortalLabel: 'درگاه ورود سازمانی',
+  loginHeadline: 'داده‌ها در گردش‌اند.',
+  loginSubheadline: 'از منابع پراکنده، تا یک تصویر روشن و یکپارچه',
+  loginPulseLabel: 'نبض داده',
+  loginFooter: 'تصمیم روشن، بر پایه داده',
+  accent: 'dadehnama',
+  accentButtons: true,
+  defaultTheme: 'light',
   logoUrl: null,
 };
 
@@ -70,6 +81,6 @@ export function applyBranding(b: Branding, theme: 'light' | 'dark') {
 function setFavicon(url: string | null) {
   let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link); }
-  link.type = url ? '' : 'image/svg+xml';
-  link.href = url || '/favicon.svg';
+  link.type = url ? '' : 'image/png';
+  link.href = url || '/favicon.png';
 }

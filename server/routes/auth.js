@@ -62,7 +62,7 @@ publicAuth.post('/login', async (req, res) => {
     fail('bad_password');
   }
   run("UPDATE users SET failed_attempts = 0, locked_until = NULL, last_login_at = datetime('now') WHERE id = ?", user.id);
-  issueSession(res, user);
+  issueSession(res, user, { remember: req.body?.remember !== false });
   const ctx = loadUserContext(user.id);
   req.user = ctx;
   audit(req, 'auth.login', 'user', user.id);

@@ -22,7 +22,7 @@ const TIMEZONES: string[] = (() => {
 
 const logoUrlOf = (s: any) => (s?.logo?.v ? `/api/auth/logo?v=${s.logo.v}` : null);
 const brandingOf = (s: any): Partial<Branding> => ({
-  appName: s.appName, orgName: s.orgName, loginTitle: s.loginTitle, loginText: s.loginText, supportText: s.supportText,
+  appName: s.appName, orgName: s.orgName, loginTitle: s.loginTitle, loginText: s.loginText, supportText: s.supportText, loginPortalLabel: s.loginPortalLabel, loginHeadline: s.loginHeadline, loginSubheadline: s.loginSubheadline, loginPulseLabel: s.loginPulseLabel, loginFooter: s.loginFooter,
   accent: s.accent, accentButtons: !!s.accentButtons, defaultTheme: s.defaultTheme, logoUrl: logoUrlOf(s),
 });
 
@@ -105,7 +105,7 @@ export default function SettingsPage() {
       setBranding({ logoUrl: null });
     } catch (e) { setSaveError(e); }
   };
-  const resetTexts = () => setF({ ...f, loginTitle: DEFAULT_BRANDING.loginTitle, loginText: DEFAULT_BRANDING.loginText });
+  const resetTexts = () => setF({ ...f, loginTitle: DEFAULT_BRANDING.loginTitle, loginText: DEFAULT_BRANDING.loginText, loginPortalLabel: DEFAULT_BRANDING.loginPortalLabel, loginHeadline: DEFAULT_BRANDING.loginHeadline, loginSubheadline: DEFAULT_BRANDING.loginSubheadline, loginPulseLabel: DEFAULT_BRANDING.loginPulseLabel, loginFooter: DEFAULT_BRANDING.loginFooter });
 
   return (
     <>
@@ -176,8 +176,15 @@ export default function SettingsPage() {
 
           <SectionCard title="صفحه ورود" actions={<Button variant="ghost" size="sm" onClick={resetTexts}>متن پیش‌فرض</Button>}>
             <div className="space-y-4">
-              <Field label="عنوان" htmlFor="lt"><Input id="lt" maxLength={80} value={f.loginTitle} onChange={set('loginTitle')} /></Field>
-              <Field label="متن معرفی" htmlFor="lx"><Textarea id="lx" maxLength={300} showCount rows={3} value={f.loginText} onChange={set('loginText')} /></Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="برچسب بالای فرم" htmlFor="lp"><Input id="lp" maxLength={60} value={f.loginPortalLabel} onChange={set('loginPortalLabel')} /></Field>
+                <Field label="عنوان کنار فرم" htmlFor="lh"><Input id="lh" maxLength={80} value={f.loginHeadline} onChange={set('loginHeadline')} placeholder="مثلاً داده‌ها در گردش‌اند." /></Field>
+                <Field label="زیرعنوان کنار فرم" htmlFor="ls" className="sm:col-span-2"><Input id="ls" maxLength={160} value={f.loginSubheadline} onChange={set('loginSubheadline')} /></Field>
+                <Field label="عنوان کارت نمودار" htmlFor="lpl"><Input id="lpl" maxLength={40} value={f.loginPulseLabel} onChange={set('loginPulseLabel')} /></Field>
+                <Field label="شعار پایین صفحه" htmlFor="lf"><Input id="lf" maxLength={80} value={f.loginFooter} onChange={set('loginFooter')} /></Field>
+              </div>
+              <Field label="عنوان پایین کنار فرم" htmlFor="lt"><Input id="lt" maxLength={80} value={f.loginTitle} onChange={set('loginTitle')} /></Field>
+              <Field label="متن معرفی پایین کنار فرم" htmlFor="lx"><Textarea id="lx" maxLength={300} showCount rows={3} value={f.loginText} onChange={set('loginText')} /></Field>
               <label className="flex items-center justify-between gap-3 text-sm">
                 <span>فید «تازه‌های سامانه» کنار فرم ورود<span className="block text-xs text-muted-foreground">اخبار و اطلاعیه‌ها (از «اخبار و اطلاعیه‌ها» در پنل مدیریت)</span></span>
                 <Switch checked={f.loginNews !== false} onCheckedChange={(v) => setF({ ...f, loginNews: v })} aria-label="فید خبری صفحه ورود" />

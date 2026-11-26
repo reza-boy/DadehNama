@@ -19,14 +19,15 @@ export function validatePassword(pw) {
   if (problems.length) throw new HttpError(400, `رمز عبور ضعیف است: ${problems.join('، ')}`);
 }
 
-export function issueSession(res, user) {
+/** remember=false → browser-session cookie (gone when the browser closes); the token still expires after sessionHours. */
+export function issueSession(res, user, { remember = true } = {}) {
   const { sessionHours } = getSettings();
   const token = jwt.sign({ sub: user.id, tv: user.token_version }, config.jwtSecret, { expiresIn: `${sessionHours}h` });
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'strict',
     secure: config.secureCookies,
-    maxAge: sessionHours * 3600 * 1000,
+    ...(remember ? { maxAge: sessionHours * 3600 * 1000 } : {}),
     path: '/',
   });
 }

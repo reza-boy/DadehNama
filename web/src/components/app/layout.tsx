@@ -10,6 +10,7 @@ import { DropdownMenu } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/components/ui/toast';
 import { BrandMark } from './brand';
 import { GroupMenu } from './group-menu';
+import { QuickSearch } from './quick-search';
 import { cn, fa } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { get, post } from '@/lib/api';
@@ -208,9 +209,9 @@ export function AppLayout() {
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[256px_1fr]">
       {/* Desktop sidebar — inline-start (right) */}
-      <div className="sticky top-0 hidden h-dvh p-3 lg:block">
-        <Sidebar className={cn('h-full w-full overflow-y-auto', admin && 'border-brand/30')} header={<div className="space-y-2"><Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} />{admin && <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/15 px-2.5 py-0.5 text-[11px] font-medium text-brand"><Shield className="size-3" />پنل مدیریت</span>}</div>}
-          footer={<p className="pb-1 text-[11px] text-muted-foreground">نسخه ۱٫۰</p>}>
+      <div className="sticky top-0 hidden h-dvh lg:block">
+        <Sidebar className="sidebar-surface h-full w-full overflow-y-auto rounded-none border-0 px-3 pt-4" header={<div className="space-y-2 pb-2"><Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} />{admin && <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--sidebar-active)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--sidebar-indicator)]"><Shield className="size-3" />پنل مدیریت</span>}</div>}
+          footer={<div className="sidebar-girih -mx-3 -mb-2 flex min-h-28 items-end px-3 pb-3"><p className="rounded-control bg-[var(--sidebar)]/80 px-2 text-[11px] text-muted-foreground">نسخه ۱٫۰</p></div>}>
           <Nav />
         </Sidebar>
       </div>
@@ -220,7 +221,7 @@ export function AppLayout() {
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="منوی اصلی">
           <div className="absolute inset-0 bg-black/60" onClick={() => setDrawer(false)} />
           <div className="absolute inset-y-0 start-0 w-72 p-3">
-            <Sidebar className="h-full w-full overflow-y-auto shadow-overlay" header={
+            <Sidebar className="sidebar-surface h-full w-full overflow-y-auto shadow-overlay" header={
               <div className="flex items-center justify-between"><Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} /><Button variant="ghost" size="icon" aria-label="بستن منو" onClick={() => setDrawer(false)}><X className="size-5" /></Button></div>
             }>
               <Nav onNavigate={() => setDrawer(false)} />
@@ -234,7 +235,8 @@ export function AppLayout() {
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label="باز کردن منو" onClick={() => setDrawer(true)}><Menu className="size-5" /></Button>
           <div className="min-w-0 lg:hidden [&_.text-\[11px\]]:hidden sm:[&_.text-\[11px\]]:block"><Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} /></div>
           {admin && <span className="hidden items-center gap-1.5 text-sm font-medium lg:flex"><Shield className="size-4 text-brand" />پنل مدیریت</span>}
-          <div className="flex-1" />
+          <div className="hidden flex-1 justify-center px-4 md:flex"><QuickSearch /></div>
+          <div className="flex-1 md:hidden" />
           <div className="hidden sm:block"><ViewSwitch /></div>
           <div className="sm:hidden"><ViewSwitch compact /></div>
           <Button variant="ghost" size="icon" aria-label={theme === 'dark' ? 'حالت روشن' : 'حالت تیره'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
