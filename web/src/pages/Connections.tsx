@@ -17,7 +17,7 @@ import { DataTable, type Column } from '@/components/ui/data-table';
 import { useToast } from '@/components/ui/toast';
 import { PageHeader, useAsync, ErrorBox, AccessEditor, LoadingBlock, type AccessEntry } from '@/components/app/common';
 
-type ConnType = { type: string; label: string; family: string; language: string; writable: boolean; fields: { name: string; type: string; required?: boolean; default?: any; secret: boolean; options?: string[] }[] };
+type ConnType = { type: string; label: string; family: string; language: string; writable: boolean; fields: { name: string; type: string; required?: boolean; default?: any; secret: boolean; options?: string[]; group?: string }[] };
 type Conn = { id: number; name: string; type: string; label: string; description: string | null; readOnly: boolean; isSystem: boolean; systemKind: string | null; lastTestStatus: string | null; lastTestAt: string | null; datasetCount: number; config?: Record<string, any> };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -25,6 +25,8 @@ const FIELD_LABELS: Record<string, string> = {
   domain: 'دامنه (Domain)', encrypt: 'رمزنگاری (Encrypt)', trustServerCertificate: 'اعتماد به گواهی سرور', service: 'نام سرویس (Service)',
   connectString: 'رشته اتصال (اختیاری)', path: 'مسیر فایل SQLite', uri: 'رشته اتصال (URI)', url: 'نشانی HTTP', baseUrl: 'نشانی پایه API',
   authType: 'نوع احراز هویت', token: 'توکن / کلید API', headerName: 'نام هدر کلید', username: 'نام کاربری', headers: 'هدرهای اضافه (JSON)',
+  sshEnabled: 'اتصال از طریق تونل SSH', sshHost: 'میزبان SSH (سرور واسط)', sshPort: 'درگاه SSH', sshUser: 'نام کاربری SSH',
+  sshPassword: 'رمز عبور SSH', sshPrivateKey: 'کلید خصوصی SSH (PEM)', sshPassphrase: 'رمز کلید خصوصی',
 };
 const FAMILY_LABELS: Record<string, string> = { sql: 'پایگاه داده رابطه‌ای', document: 'پایگاه داده سندی', api: 'سرویس وب' };
 
@@ -69,6 +71,26 @@ function ConnectionDialog({ open, onOpenChange, types, editing, onSaved }: { ope
     } catch (e) { setError(e); } finally { setBusy(''); }
   };
 
+  const renderField = (fd: ConnType['fields'][number]) => {
+    const id = `cf-${fd.name}`;
+    const label = FIELD_LABELS[fd.name] || fd.name;
+    const val = f.config[fd.name];
+    if (fd.type === 'boolean') {
+      return <div key={fd.name} className="flex items-center justify-between gap-3 rounded-control border border-border px-3 py-2 sm:col-span-1"><span className="text-sm">{label}</span><Switch checked={!!val} onCheckedChange={(v) => setCfg(fd.name, v)} aria-label={label} /></div>;
+    }
+    if (fd.type === 'select') {
+      return <Field key={fd.name} label={label} htmlFor={id}><Select id={id} value={val ?? ''} onChange={(e) => setCfg(fd.name, e.target.value)} options={(fd.options || []).map((o) => ({ value: o, label: o }))} /></Field>;
+    }
+    if (fd.type === 'textarea') {
+      return <Field key={fd.name} label={label} htmlFor={id} className="sm:col-span-2"><Textarea id={id} dir="ltr" rows={3} className="font-mono text-xs" value={val === '••••••' ? '' : val ?? ''} placeholder={val === '••••••' ? 'ذخیره شده — برای حفظ، خالی بگذارید' : undefined} onChange={(e) => setCfg(fd.name, e.target.value)} /></Field>;
+    }
+    return (
+      <Field key={fd.name} label={`${label}${fd.required ? '' : ' (اختیاری)'}`} htmlFor={id} hint={fd.secret && editing ? 'برای حفظ مقدار فعلی خالی بگذارید' : undefined}>
+        <Input id={id} dir="ltr" type={fd.secret ? 'password' : fd.type === 'number' ? 'number' : 'text'} autoComplete="off" value={val === '••••••' ? '' : val ?? ''}
+          placeholder={val === '••••••' ? '••••••' : undefined} onChange={(e) => setCfg(fd.name, e.target.value)} />
+      </Field>
+    );
+  };
   const groups = ['sql', 'document', 'api'];
   return (
     <Dialog open={open} onOpenChange={onOpenChange} className="max-w-2xl" title={editing ? `ویرایش «${editing.name}»` : t ? `اتصال جدید · ${t.label}` : 'اتصال جدید'}
@@ -103,28 +125,23 @@ function ConnectionDialog({ open, onOpenChange, types, editing, onSaved }: { ope
           {editing?.isSystem ? (
             <p className="rounded-control bg-muted p-3 text-sm text-muted-foreground">تنظیمات فنی اتصال‌های سیستمی قابل تغییر نیست.</p>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {t.fields.map((fd) => {
-                const id = `cf-${fd.name}`;
-                const label = FIELD_LABELS[fd.name] || fd.name;
-                const val = f.config[fd.name];
-                if (fd.type === 'boolean') {
-                  return <div key={fd.name} className="flex items-center justify-between gap-3 rounded-control border border-border px-3 py-2 sm:col-span-1"><span className="text-sm">{label}</span><Switch checked={!!val} onCheckedChange={(v) => setCfg(fd.name, v)} aria-label={label} /></div>;
-                }
-                if (fd.type === 'select') {
-                  return <Field key={fd.name} label={label} htmlFor={id}><Select id={id} value={val ?? ''} onChange={(e) => setCfg(fd.name, e.target.value)} options={(fd.options || []).map((o) => ({ value: o, label: o }))} /></Field>;
-                }
-                if (fd.type === 'textarea') {
-                  return <Field key={fd.name} label={label} htmlFor={id} className="sm:col-span-2"><Textarea id={id} dir="ltr" rows={3} className="font-mono text-xs" value={val ?? ''} onChange={(e) => setCfg(fd.name, e.target.value)} /></Field>;
-                }
-                return (
-                  <Field key={fd.name} label={`${label}${fd.required ? '' : ' (اختیاری)'}`} htmlFor={id} hint={fd.secret && editing ? 'برای حفظ مقدار فعلی خالی بگذارید' : undefined}>
-                    <Input id={id} dir="ltr" type={fd.secret ? 'password' : fd.type === 'number' ? 'number' : 'text'} autoComplete="off" value={val === '••••••' ? '' : val ?? ''}
-                      placeholder={val === '••••••' ? '••••••' : undefined} onChange={(e) => setCfg(fd.name, e.target.value)} />
-                  </Field>
-                );
-              })}
-            </div>
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {t.fields.filter((x) => x.group !== 'ssh').map(renderField)}
+              </div>
+              {t.fields.some((x) => x.group === 'ssh') && (
+                <div className="space-y-4 rounded-control border border-border p-3">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-medium">اتصال به سرور راه دور از طریق تونل SSH</p>
+                      <p className="text-xs text-muted-foreground">وقتی پایگاه داده پشت فایروال است یا فقط روی شبکه داخلی سرور خودش در دسترس است. «میزبان» بالا، نشانی پایگاه داده از دید سرور SSH است (مثلاً 127.0.0.1).</p>
+                    </div>
+                    <Switch checked={!!f.config.sshEnabled} onCheckedChange={(v) => setCfg('sshEnabled', v)} aria-label="اتصال از طریق تونل SSH" />
+                  </div>
+                  {f.config.sshEnabled && <div className="grid gap-4 sm:grid-cols-2">{t.fields.filter((x) => x.group === 'ssh' && x.name !== 'sshEnabled').map(renderField)}</div>}
+                </div>
+              )}
+            </>
           )}
           <div className="flex items-start justify-between gap-4 rounded-control border border-border p-3">
             <div>

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { badRequest } from '../lib/http.js';
 
 /** Infer a logical column type from sample values. */
@@ -84,6 +85,20 @@ export async function writeRows(dialectName, exec, { table, rows, columns, mode 
   const unique = keys.length ? `, UNIQUE (${keys.map(d.q).join(', ')})` : '';
   if (mode === 'replace') await exec(`DROP TABLE IF EXISTS ${qt}`);
   await exec(`CREATE TABLE ${mode === 'replace' ? '' : 'IF NOT EXISTS '}${qt} (${cols.map((c) => `${d.q(c.name)} ${colType(c)}`).join(', ')}${unique})`);
+  if (mode === 'upsert') {
+    // The table may pre-date this pipeline (e.g. created by a 'replace' load) without a unique key:
+    // ensure one, otherwise PostgreSQL rejects ON CONFLICT and MySQL silently appends duplicates.
+    const idx = d.q(`ux_${crypto.createHash('sha1').update(`${table}:${keys.join(',')}`).digest('hex').slice(0, 16)}`);
+    const keyCols = keys.map((k) => d.q(k) + (dialectName === 'mysql' && (cols.find((c) => c.name === k)?.type || 'text') === 'text' ? '(191)' : ''));
+    try {
+      await exec(dialectName === 'mysql'
+        ? `CREATE UNIQUE INDEX ${idx} ON ${qt} (${keyCols.join(', ')})`
+        : `CREATE UNIQUE INDEX IF NOT EXISTS ${idx} ON ${qt} (${keyCols.join(', ')})`);
+    } catch (e) {
+      const dupName = e?.errno === 1061 || /Duplicate key name/i.test(e?.message || '');
+      if (!dupName) throw badRequest(`ساخت کلید یکتا روی جدول مقصد ممکن نشد (احتمالاً داده تکراری دارد): ${e.message}`);
+    }
+  }
 
   const names = cols.map((c) => c.name);
   const batch = Math.max(1, Math.min(1000, Math.floor(d.maxParams / names.length)));

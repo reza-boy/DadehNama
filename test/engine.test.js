@@ -22,6 +22,11 @@ test('bindSql converts placeholders to native bind parameters', () => {
   assert.throws(() => bindSql('a = {{missing}}', {}, 'dollar'), /missing/);
 });
 
+test('PostgreSQL placeholders carry declared types (so `$1 IS NULL` works)', () => {
+  const r = bindSql('({{r}} IS NULL OR region = {{r}}) AND n > {{n}} AND d >= {{d}} AND x = {{u}}', { r: null, n: 5, d: '2026-01-01', u: null }, 'dollar', { r: 'text', n: 'number', d: 'date' });
+  assert.equal(r.text, '($1::text IS NULL OR region = $2::text) AND n > $3::numeric AND d >= $4::date AND x = $5::text');
+});
+
 test('injection payloads stay data, never SQL text', () => {
   const evil = "x' OR '1'='1";
   const { text, params } = bindSql('WHERE region = {{r}}', { r: evil }, 'question');

@@ -74,7 +74,9 @@ export async function executeDataset(ds, input, user, { useCache = true } = {}) 
   const key = JSON.stringify([ds.id, ds.updated_at, conn.updated_at, text, values]);
   const hit = useCache && ds.cache_ttl > 0 ? cache.get(key) : null;
   if (hit && hit.expires > Date.now()) return { ...hit.result, cached: true };
-  const result = await runQuery(conn, text, values);
+  const paramTypes = Object.fromEntries(ds.params.map((p) => [p.name, p.type || 'text']));
+  for (const name of Object.keys(values)) if (name.startsWith('user.')) paramTypes[name] = 'text';
+  const result = await runQuery(conn, text, values, { paramTypes });
   if (ds.cache_ttl > 0) {
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
     cache.set(key, { result, expires: Date.now() + ds.cache_ttl * 1000 });

@@ -53,7 +53,7 @@ const base = {
   writable: true,
   fields,
   async query(cfg, sql, values, ctx) {
-    const { text, params } = bindSql(sql, values, 'dollar');
+    const { text, params } = bindSql(sql, values, 'dollar', ctx.paramTypes);
     const res = await getPool(cfg, ctx).query({ text, values: params });
     const result = Array.isArray(res) ? res[res.length - 1] : res;
     return {

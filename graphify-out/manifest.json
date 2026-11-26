@@ -6,15 +6,15 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1795711001.5056963,
-    "seen": 1795711413.7306683,
-    "ast_hash": "221b4922eec28a513f27c9df943cc31b",
+    "mtime": 1795711959.5234423,
+    "seen": 1795712168.4918258,
+    "ast_hash": "919c53ad3efe5d273f690e7523127060",
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1795710899.1501477,
-    "seen": 1795711413.7306721,
-    "ast_hash": "4963502fd13ed40c33d2422262b9218e",
+    "mtime": 1795711884.7312868,
+    "seen": 1795712168.49183,
+    "ast_hash": "fba6ef4d8e338fd42ea93735ef46c61f",
     "semantic_hash": ""
   },
   "sdk/prism-sdk.js": {
@@ -54,9 +54,9 @@
     "semantic_hash": ""
   },
   "server/connectors/index.js": {
-    "mtime": 1795708361.5230775,
-    "seen": 1795711413.7306817,
-    "ast_hash": "b61de76618ff979a4f5ef3d4171a3703",
+    "mtime": 1795712086.2278922,
+    "seen": 1795712168.4918447,
+    "ast_hash": "8ba4b766f657c23d48c3487db2b42023",
     "semantic_hash": ""
   },
   "server/connectors/mongodb.js": {
@@ -84,15 +84,15 @@
     "semantic_hash": ""
   },
   "server/connectors/params.js": {
-    "mtime": 1795708236.18307,
-    "seen": 1795711413.7306871,
-    "ast_hash": "d7199633fba5e880bdfaa3962c7daac4",
+    "mtime": 1795711799.5592818,
+    "seen": 1795712168.4918616,
+    "ast_hash": "7f7ba311854c93d48a205ff9c14ced03",
     "semantic_hash": ""
   },
   "server/connectors/postgres.js": {
-    "mtime": 1795708277.8590724,
-    "seen": 1795711413.7306883,
-    "ast_hash": "45c625bebcc1d859ec86d4e72c21cb14",
+    "mtime": 1795711800.5632818,
+    "seen": 1795712168.4918633,
+    "ast_hash": "b191b37d41d721c38298f5e2c44e81ba",
     "semantic_hash": ""
   },
   "server/connectors/readonly.js": {
@@ -114,15 +114,15 @@
     "semantic_hash": ""
   },
   "server/connectors/sqlwriter.js": {
-    "mtime": 1795708258.0910714,
-    "seen": 1795711413.7306926,
-    "ast_hash": "ffaa50376ce5d0588faccd58ecc13ca0",
+    "mtime": 1795711840.5432842,
+    "seen": 1795712168.49187,
+    "ast_hash": "82bb7fe30ededeceecb240acad289a0d",
     "semantic_hash": ""
   },
   "server/datasets/service.js": {
-    "mtime": 1795709358.9311368,
-    "seen": 1795711413.7306933,
-    "ast_hash": "57362c5bf93b8c61d96440ba8d9ff3a7",
+    "mtime": 1795711801.915282,
+    "seen": 1795712168.4918735,
+    "ast_hash": "0f6e907d0ccc0ef0686a7a2a27e0cabd",
     "semantic_hash": ""
   },
   "server/etl/expr.js": {
@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "server/store.js": {
-    "mtime": 1795708120.5550632,
-    "seen": 1795711413.7307148,
-    "ast_hash": "b4811dad3ab0519756f9d863a967256f",
+    "mtime": 1795711427.437237,
+    "seen": 1795712168.4919052,
+    "ast_hash": "2f2f180574d679cf807c1e485f2afb4e",
     "semantic_hash": ""
   },
   "test/api.test.js": {
@@ -258,9 +258,9 @@
     "semantic_hash": ""
   },
   "test/engine.test.js": {
-    "mtime": 1795710917.5240004,
-    "seen": 1795711413.730719,
-    "ast_hash": "b17e831df482a5dc9a218702333486e3",
+    "mtime": 1795712023.6376843,
+    "seen": 1795712168.4919078,
+    "ast_hash": "77e4e74f8d9ea60f79a30e7665f13f96",
     "semantic_hash": ""
   },
   "web/package.json": {
@@ -480,9 +480,9 @@
     "semantic_hash": ""
   },
   "web/src/pages/Connections.tsx": {
-    "mtime": 1795710024.7111764,
-    "seen": 1795711413.7307754,
-    "ast_hash": "ba83d5cf3bf8305d1e865c5aa0276bf5",
+    "mtime": 1795711931.5112896,
+    "seen": 1795712168.4919658,
+    "ast_hash": "c7704f548437d1d26b10c5a61c493cdd",
     "semantic_hash": ""
   },
   "web/src/pages/DashboardManage.tsx": {
@@ -582,9 +582,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1795711405.6912584,
-    "seen": 1795711413.730794,
-    "ast_hash": "a86cccc8b01baf2de6df7c464d473406",
+    "mtime": 1795712023.6381757,
+    "seen": 1795712168.491988,
+    "ast_hash": "80f0dc18adabae80560155f8f540f4ff",
     "semantic_hash": ""
   },
   "docs/builder/ai-prompt.md": {
@@ -641,10 +641,16 @@
     "ast_hash": "1dddbea54a58166ab67ac3d117fbbcd4",
     "semantic_hash": ""
   },
+  "server/connectors/tunnel.js": {
+    "mtime": 1795712086.2274535,
+    "seen": 1795712168.4918718,
+    "ast_hash": "869584a31e4a1b1d73709d5b58f43749",
+    "semantic_hash": ""
+  },
   "package-lock.json": {
-    "mtime": 1795709178.879126,
-    "seen": 1795711413.7308044,
-    "ast_hash": "1542939070dfb52dc812a0346954766d",
+    "mtime": 1795711884.7992868,
+    "seen": 1795712168.492003,
+    "ast_hash": "aab3e9ab08a61620c678424a3cfe199c",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

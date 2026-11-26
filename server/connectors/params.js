@@ -31,13 +31,17 @@ export function sqlLiteral(v) {
  *  - colon:    :p0 ...     (Oracle)           -> params: object
  *  - inline:   escaped literal (ClickHouse)
  */
-export function bindSql(text, values, style) {
+const PG_CAST = { text: '::text', number: '::numeric', date: '::date' };
+
+export function bindSql(text, values, style, types = {}) {
   const positional = [];
   const named = {};
   let n = 0;
+  let current = null;
   const one = (v) => {
     switch (style) {
-      case 'dollar': positional.push(v); return `$${positional.length}`;
+      // PostgreSQL cannot infer the type of e.g. `$1 IS NULL`, so declared parameter types become casts.
+      case 'dollar': positional.push(v); return `$${positional.length}${PG_CAST[types[current]] || (v === null ? '::text' : '')}`;
       case 'question': positional.push(v); return '?';
       case 'at': { const k = `p${n++}`; named[k] = v; return `@${k}`; }
       case 'colon': { const k = `p${n++}`; named[k] = v; return `:${k}`; }
@@ -46,6 +50,7 @@ export function bindSql(text, values, style) {
   };
   const out = String(text).replace(PARAM_RE, (_, name) => {
     const v = lookup(values, name);
+    current = name;
     if (Array.isArray(v)) return v.length ? v.map(one).join(', ') : one(null);
     return one(v);
   });
