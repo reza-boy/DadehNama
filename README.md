@@ -4,6 +4,12 @@
 
 پلتفرمی برای میزبانی داشبوردهایی که تیم‌ها (معمولاً با کمک هوش مصنوعی) به صورت **HTML5** می‌سازند. داشبوردها آپلود می‌شوند، از طریق یک **اینترفیس Binding** به داده‌های واقعی سازمان وصل می‌شوند و با **احراز هویت، مدیریت کاربران و دسترسی نقش‌محور** در اختیار کاربران قرار می‌گیرند.
 
+## اسناد
+
+- [معرفی و قابلیت‌های سامانه](docs/guide/introduction.html) — [PDF](docs/guide/dadehnama-introduction.pdf)
+- [راهنمای نصب و الزامات](docs/guide/installation.html) — [PDF](docs/guide/dadehnama-installation.pdf)
+- استاندارد ساخت داشبورد: [docs/builder](docs/builder) و «بسته هوش مصنوعی سازندگان» در صفحه «راهنمای ساخت داشبورد»
+
 ## قابلیت‌ها
 
 | بخش | قابلیت |
@@ -123,7 +129,7 @@ location / {
 npm install && npm --prefix web install
 npm run dev:server        # API روی 8080
 npm run dev:web           # پنل روی 5173 (proxy به API)
-npm test                  # ۲۶ آزمون: موتور داده، ETL، بارگذاری، احراز هویت، RBAC، RLS، مانیتورینگ، تقویم شمسی
+npm test                  # ۳۷ آزمون: موتور داده، ETL، بارگذاری، احراز هویت، RBAC، RLS، مانیتورینگ، تقویم شمسی
 npm run build && npm start
 ```
 

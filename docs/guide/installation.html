@@ -1,0 +1,397 @@
+<title>راهنمای نصب داده‌نما</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a reading column with a sticky table of contents at the inline-start (right) edge; sections are numbered because the document is read in order. */
+:root {
+  --bg: #f6f6f4; --surface: #ffffff; --sunken: #eeeeeb; --fg: #17171a; --muted: #5d5d66; --line: #dedeE2;
+  --accent: #b4520f; --accent-soft: #fbeee2; --accent-fg: #ffffff; --ok: #0f7a55; --warn: #9a6400;
+  --font-body: "Vazirmatn", "Tahoma", sans-serif; --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e0e10; --surface: #16161a; --sunken: #1d1d22; --fg: #f1f1ee; --muted: #a3a3ab; --line: #2a2a31;
+  --accent: #f5a524; --accent-soft: #2a1f0e; --accent-fg: #1d1404; --ok: #34d399; --warn: #fbbf24; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e0e10; --surface: #16161a; --sunken: #1d1d22; --fg: #f1f1ee; --muted: #a3a3ab; --line: #2a2a31;
+  --accent: #f5a524; --accent-soft: #2a1f0e; --accent-fg: #1d1404; --ok: #34d399; --warn: #fbbf24; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.95; direction: rtl;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+code, kbd { font-family: var(--font-mono); font-size: .86em; background: var(--sunken); border: 1px solid var(--line); border-radius: 5px; padding: 0 .35em; direction: ltr; unicode-bidi: isolate; }
+pre { font-family: var(--font-mono); font-size: 13px; line-height: 1.7; background: var(--sunken); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; direction: ltr; text-align: left; margin: 0; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.45; margin: 0; }
+h2 { font-size: 1.65rem; font-weight: 800; }
+h3 { font-size: 1.15rem; font-weight: 700; margin-top: 2rem; }
+p { margin: .6rem 0; }
+ul, ol { margin: .4rem 0; padding-inline-start: 1.3rem; }
+li { margin: .2rem 0; }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+
+.shell { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 48px; padding-block: 40px 80px; }
+@media (max-width: 960px) { .shell { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 24px 60px; } .toc { display: none; } }
+.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 14px; max-height: calc(100vh - 48px); overflow-y: auto; }
+.toc p { font-size: 12px; letter-spacing: .02em; color: var(--muted); margin: 0 0 .5rem; }
+.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: t; }
+.toc li { counter-increment: t; margin: 0; }
+.toc a { display: flex; gap: .6rem; padding: .3rem .6rem; border-radius: 7px; color: var(--muted); text-decoration: none; line-height: 1.6; }
+.toc a::before { content: counter(t, persian); color: var(--accent); font-variant-numeric: tabular-nums; min-width: 1.1em; }
+.toc a:hover { background: var(--sunken); color: var(--fg); }
+main { min-width: 0; }
+
+.hero { padding-bottom: 2rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+.hero .eyebrow { display: inline-flex; align-items: center; gap: .5rem; font-size: 13px; color: var(--accent); font-weight: 600; }
+.hero .eyebrow svg { width: 26px; height: 26px; }
+.hero h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); font-weight: 800; margin-top: .6rem; letter-spacing: 0; }
+.hero h1 span { color: var(--accent); }
+.hero .lead { font-size: 1.15rem; color: var(--muted); max-width: 62ch; margin-top: .8rem; }
+.facts { display: flex; flex-wrap: wrap; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-top: 1.8rem; }
+.facts div { background: var(--surface); padding: 14px 16px; flex: 1 1 130px; }
+.facts b { display: block; font-size: 1.7rem; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.facts span { font-size: 13px; color: var(--muted); }
+
+section { padding-top: 3rem; scroll-margin-top: 16px; }
+.sec-head { display: flex; align-items: baseline; gap: .8rem; margin-bottom: .6rem; }
+.sec-head .n { font-size: 14px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.prose { max-width: 70ch; }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; margin-top: 1rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; min-width: 0; }
+.card h4 { margin: 0 0 .3rem; font-size: 1rem; font-weight: 700; }
+.card p, .card li { font-size: 14.5px; color: var(--muted); }
+.card ul { padding-inline-start: 1.1rem; }
+
+figure { margin: 1.4rem 0; }
+figure img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--sunken); }
+figcaption { font-size: 13px; color: var(--muted); margin-top: .5rem; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin-top: 1rem; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+th, td { padding: 10px 14px; text-align: right; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { font-size: 13px; color: var(--muted); font-weight: 600; background: var(--sunken); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; }
+
+.note { border: 1px solid var(--line); border-inline-start: 3px solid var(--accent); background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; margin: 1rem 0; font-size: 15px; }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 999px; background: var(--sunken); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pill.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+/* architecture flow */
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 1.2rem; align-items: stretch; }
+.flow .node { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; position: relative; min-width: 0; }
+.flow .node b { display: block; font-size: 14px; }
+.flow .node span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.7; margin-top: 4px; }
+.flow .node.key { border-color: var(--accent); }
+.flow .node:not(:last-child)::after { content: "←"; position: absolute; inset-inline-end: -10px; top: 50%; transform: translate(-50%, -50%); color: var(--accent); font-weight: 700; background: var(--bg); line-height: 1; padding: 2px 0; }
+.flow-etl { margin-top: 10px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.flow-etl .node { grid-column: 2 / span 2; background: var(--sunken); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--muted); }
+@media (max-width: 760px) {
+  .flow, .flow-etl { grid-template-columns: minmax(0, 1fr); }
+  .flow .node:not(:last-child)::after { content: "↓"; inset-inline-end: auto; inset-inline-start: 50%; top: auto; bottom: -15px; transform: translateX(50%); }
+  .flow-etl .node { grid-column: auto; }
+}
+
+.steps { counter-reset: s; list-style: none; padding: 0; margin-top: 1rem; display: grid; gap: 10px; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .8rem; align-items: start; margin: 0; }
+.steps li::before { content: counter(s, persian); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: .6rem; }
+.sw { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px 3px 4px; background: var(--surface); }
+.sw i { width: 18px; height: 18px; border-radius: 50%; display: inline-block; background: linear-gradient(90deg, var(--a) 50%, var(--b) 50%); }
+details { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 12px 16px; margin-top: 10px; }
+details summary { cursor: pointer; font-weight: 600; }
+details[open] summary { margin-bottom: .4rem; }
+footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+</style>
+
+<div class="shell">
+  <nav class="toc" aria-label="فهرست">
+    <p>فهرست</p>
+    <ol>
+      <li><a href="#overview">نمای کلی استقرار</a></li>
+      <li><a href="#hardware">الزامات سخت‌افزاری</a></li>
+      <li><a href="#software">پیش‌نیازهای نرم‌افزاری</a></li>
+      <li><a href="#network">شبکه و درگاه‌ها</a></li>
+      <li><a href="#dbusers">کاربر پایگاه‌های داده</a></li>
+      <li><a href="#install">نصب با Docker</a></li>
+      <li><a href="#offline">نصب در شبکه بدون اینترنت</a></li>
+      <li><a href="#env">پیکربندی</a></li>
+      <li><a href="#https">HTTPS و پروکسی معکوس</a></li>
+      <li><a href="#first">پس از نصب</a></li>
+      <li><a href="#backup">پشتیبان‌گیری و بازیابی</a></li>
+      <li><a href="#upgrade">به‌روزرسانی</a></li>
+      <li><a href="#harden">چک‌لیست امنیتی</a></li>
+      <li><a href="#trouble">رفع اشکال</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <span class="eyebrow">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--fg)"/><path d="M16 7 25 24H7Z" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 7v17" stroke="var(--bg)" stroke-width="2" opacity=".75"/></svg>
+        راهنمای فنی · نسخه ۱٫۰
+      </span>
+      <h1>راهنمای نصب <span>داده‌نما</span></h1>
+      <p class="lead">الزامات سخت‌افزاری و نرم‌افزاری، شبکه، نصب با Docker در شبکه داخلی (با یا بدون اینترنت)، پیکربندی، HTTPS، پشتیبان‌گیری و به‌روزرسانی.</p>
+      <div class="facts">
+        <div><b>۱</b><span>کانتینر؛ بدون پایگاه داده جانبی</span></div>
+        <div><b>۸۰۸۰</b><span>درگاه پیش‌فرض</span></div>
+        <div><b>/data</b><span>تنها مسیری که باید پشتیبان گرفت</span></div>
+        <div><b>۱۰ دقیقه</b><span>زمان تقریبی نصب</span></div>
+      </div>
+    </header>
+
+    <section id="overview">
+      <div class="sec-head"><span class="n">۱</span><h2>نمای کلی استقرار</h2></div>
+      <div class="prose">
+        <p>داده‌نما در <strong>یک کانتینر Docker</strong> اجرا می‌شود. پنل، API، موتور اتصال، زمان‌بند ETL و پایگاه داده داخلی سامانه (SQLite) همه داخل همین کانتینرند و برای نصب، پایگاه داده جداگانه‌ای لازم نیست. همه داده‌های ماندگار در یک volume به نام <code>/data</code> ذخیره می‌شوند.</p>
+        <div class="flow" role="img" aria-label="مرورگر، پروکسی معکوس، کانتینر داده‌نما، پایگاه‌های داده سازمان">
+          <div class="node"><b>مرورگر کاربران</b><span>HTTPS ۴۴۳</span></div>
+          <div class="node"><b>پروکسی معکوس</b><span>Nginx یا مشابه؛ گواهی TLS</span></div>
+          <div class="node key"><b>کانتینر داده‌نما</b><span>درگاه ۸۰۸۰، volume ‏/data</span></div>
+          <div class="node"><b>دیتاورهاوس و پایگاه‌ها</b><span>درگاه هر پایگاه یا تونل SSH</span></div>
+          <div class="node"><b>سرویس هوش مصنوعی</b><span>اختیاری؛ ابری یا داخلی</span></div>
+        </div>
+        <div class="note">سامانه یک نمونه (instance) است و برای چند نمونه هم‌زمان روی یک <code>/data</code> طراحی نشده است. برای دسترس‌پذیری، از پشتیبان‌گیری منظم و راه‌اندازی خودکار کانتینر (<code>restart: unless-stopped</code>) استفاده کنید.</div>
+      </div>
+    </section>
+
+    <section id="hardware">
+      <div class="sec-head"><span class="n">۲</span><h2>الزامات سخت‌افزاری</h2></div>
+      <div class="tbl"><table>
+        <thead><tr><th>اندازه</th><th>کاربران هم‌زمان</th><th>پردازنده</th><th>حافظه</th><th>دیسک</th></tr></thead>
+        <tbody>
+          <tr><td>آزمایشی</td><td class="num">تا ۲۰</td><td>۲ هسته</td><td>۲ گیگابایت</td><td>۱۰ گیگابایت</td></tr>
+          <tr><td>کوچک</td><td class="num">تا ۱۰۰</td><td>۲ هسته</td><td>۴ گیگابایت</td><td>۲۰ گیگابایت SSD</td></tr>
+          <tr><td>متوسط</td><td class="num">تا ۵۰۰</td><td>۴ هسته</td><td>۸ گیگابایت</td><td>۵۰ گیگابایت SSD</td></tr>
+          <tr><td>بزرگ</td><td class="num">بیش از ۵۰۰</td><td>۸ هسته</td><td>۱۶ گیگابایت</td><td>۱۰۰ گیگابایت SSD</td></tr>
+        </tbody>
+      </table></div>
+      <p class="prose muted">بار اصلی کوئری‌ها روی دیتاورهاوس است، نه روی داده‌نما. اگر پایپ‌لاین‌های ETL حجم زیادی را در «انبار داده سامانه» بارگذاری می‌کنند، دیسک و حافظه را متناسب با آن بیشتر کنید. سقف هر کوئری به‌طور پیش‌فرض ۵۰٬۰۰۰ سطر است.</p>
+    </section>
+
+    <section id="software">
+      <div class="sec-head"><span class="n">۳</span><h2>پیش‌نیازهای نرم‌افزاری</h2></div>
+      <div class="tbl"><table>
+        <thead><tr><th>مورد</th><th>نسخه</th><th>توضیح</th></tr></thead>
+        <tbody>
+          <tr><td>سیستم‌عامل سرور</td><td>Linux x86_64</td><td>Ubuntu 22.04/24.04، Debian 12، RHEL/Rocky 9 یا هر توزیع با Docker</td></tr>
+          <tr><td>Docker Engine</td><td>۲۴ یا بالاتر</td><td>همراه BuildKit (پیش‌فرض در نسخه‌های جدید)</td></tr>
+          <tr><td>Docker Compose</td><td>نسخه ۲ (افزونه <code>docker compose</code>)</td><td>—</td></tr>
+          <tr><td>مرورگر کاربران</td><td>Chrome، Edge، Firefox، Safari (دو نسخه آخر)</td><td>نیازی به نصب افزونه نیست</td></tr>
+          <tr><td>بدون Docker (اختیاری)</td><td>Node.js 22</td><td>اجرای مستقیم با <code>npm ci && npm start</code> پس از ساخت پنل</td></tr>
+        </tbody>
+      </table></div>
+      <p class="prose muted">داخل کانتینر هیچ بسته سیستمی لازم نیست. اتصال به Oracle در حالت Thin است و Oracle Client نمی‌خواهد. اتصال به SQL Server، PostgreSQL، MySQL و MongoDB هم با درایورهای داخلی انجام می‌شود.</p>
+    </section>
+
+    <section id="network">
+      <div class="sec-head"><span class="n">۴</span><h2>شبکه و درگاه‌ها</h2></div>
+      <div class="tbl"><table>
+        <thead><tr><th>جهت</th><th>مقصد</th><th>درگاه</th><th>کاربرد</th></tr></thead>
+        <tbody>
+          <tr><td>ورودی</td><td>سرور داده‌نما</td><td><code>443</code> (یا <code>8080</code> بدون پروکسی)</td><td>دسترسی کاربران به پنل</td></tr>
+          <tr><td>خروجی</td><td>PostgreSQL / Redshift / Timescale</td><td><code>5432</code> / <code>5439</code></td><td>خواندن داده</td></tr>
+          <tr><td>خروجی</td><td>MySQL / MariaDB</td><td><code>3306</code></td><td>خواندن داده</td></tr>
+          <tr><td>خروجی</td><td>SQL Server</td><td><code>1433</code></td><td>خواندن داده</td></tr>
+          <tr><td>خروجی</td><td>Oracle</td><td><code>1521</code></td><td>خواندن داده</td></tr>
+          <tr><td>خروجی</td><td>MongoDB / ClickHouse</td><td><code>27017</code> / <code>8123</code></td><td>خواندن داده</td></tr>
+          <tr><td>خروجی</td><td>سرور SSH (اختیاری)</td><td><code>22</code></td><td>تونل به پایگاه‌هایی که درگاهشان بیرون باز نیست</td></tr>
+          <tr><td>خروجی</td><td>سرویس هوش مصنوعی (اختیاری)</td><td><code>443</code></td><td>استودیو داشبورد</td></tr>
+        </tbody>
+      </table></div>
+      <div class="prose">
+        <p>درگاه‌ها پیش‌فرض‌اند؛ اگر پایگاه‌های سازمان روی درگاه دیگری هستند همان را در فایروال باز کنید. سامانه برای کار کردن به اینترنت نیاز ندارد: همه فونت‌ها، کتابخانه‌ها و نمودارها داخل کانتینرند.</p>
+        <p>اگر پایگاه داده روی خود سرور Docker است، در فرم اتصال میزبان را <code>host.docker.internal</code> بنویسید.</p>
+      </div>
+    </section>
+
+    <section id="dbusers">
+      <div class="sec-head"><span class="n">۵</span><h2>کاربر پایگاه‌های داده</h2></div>
+      <div class="prose">
+        <p>برای هر پایگاه یک کاربر <strong>فقط‌خواندنی</strong> بسازید و فقط به اسکیماها یا ویوهای لازم دسترسی دهید. داده‌نما در اتصال‌های فقط‌خواندنی هم جلوی کوئری‌های تغییردهنده را می‌گیرد، اما دسترسی پایگاه داده لایه اصلی امنیت است.</p>
+      </div>
+      <h3>PostgreSQL</h3>
+      <pre><code>CREATE ROLE dadehnama LOGIN PASSWORD '…';
+GRANT CONNECT ON DATABASE dwh TO dadehnama;
+GRANT USAGE ON SCHEMA mart TO dadehnama;
+GRANT SELECT ON ALL TABLES IN SCHEMA mart TO dadehnama;
+ALTER DEFAULT PRIVILEGES IN SCHEMA mart GRANT SELECT ON TABLES TO dadehnama;</code></pre>
+      <h3>SQL Server</h3>
+      <pre><code>CREATE LOGIN dadehnama WITH PASSWORD = '…';
+USE DWH;
+CREATE USER dadehnama FOR LOGIN dadehnama;
+ALTER ROLE db_datareader ADD MEMBER dadehnama;</code></pre>
+      <h3>MySQL / MariaDB</h3>
+      <pre><code>CREATE USER 'dadehnama'@'10.0.%' IDENTIFIED BY '…';
+GRANT SELECT ON dwh.* TO 'dadehnama'@'10.0.%';</code></pre>
+      <h3>Oracle</h3>
+      <pre><code>CREATE USER dadehnama IDENTIFIED BY "…";
+GRANT CREATE SESSION TO dadehnama;
+GRANT SELECT ON dwh.sales_summary TO dadehnama;  -- برای هر جدول یا ویو</code></pre>
+      <p class="prose muted">اگر مدیر می‌خواهد پایپ‌لاین ETL در یک پایگاه بیرونی بنویسد، فقط برای همان اسکیمای مقصد مجوز نوشتن بدهید. مقصد پیش‌فرض ETL «انبار داده سامانه» داخل خود داده‌نماست و مجوزی لازم ندارد.</p>
+    </section>
+
+    <section id="install">
+      <div class="sec-head"><span class="n">۶</span><h2>نصب با Docker</h2></div>
+      <ol class="steps">
+        <li><span>بسته سورس را روی سرور باز کنید و به پوشه آن بروید.</span></li>
+        <li><span>فایل تنظیمات را بسازید و دست‌کم ایمیل و رمز مدیر اولیه را تعیین کنید:<pre><code>cp .env.example .env
+nano .env</code></pre></span></li>
+        <li><span>ایمیج را بسازید و اجرا کنید:<pre><code>docker compose up -d --build</code></pre></span></li>
+        <li><span>سلامت را بررسی کنید. وضعیت کانتینر باید <code>healthy</code> باشد:<pre><code>docker compose ps
+curl -s http://127.0.0.1:8080/healthz</code></pre></span></li>
+        <li><span>نشانی <code>http://IP-سرور:8080</code> را باز کنید و با مدیر اولیه وارد شوید. در اولین ورود تغییر رمز الزامی است.</span></li>
+      </ol>
+      <div class="note"><strong>شبکه با بازرسی TLS:</strong> اگر پروکسی سازمان گواهی خودش را جایگزین می‌کند و <code>npm</code> هنگام ساخت خطای گواهی می‌دهد، گواهی ریشه سازمان را هنگام ساخت بدهید:<pre><code>docker build --secret id=ca,src=corp-root-ca.crt -t prism-analytics:1.0 .</code></pre></div>
+    </section>
+
+    <section id="offline">
+      <div class="sec-head"><span class="n">۷</span><h2>نصب در شبکه بدون اینترنت</h2></div>
+      <div class="prose">
+        <p>ایمیج را روی یک سیستم دارای اینترنت بسازید و به سرور منتقل کنید:</p>
+      </div>
+      <pre><code># روی سیستم دارای اینترنت
+docker compose build
+docker save prism-analytics:1.0 | gzip &gt; dadehnama-1.0.tar.gz
+
+# روی سرور داخلی
+docker load &lt; dadehnama-1.0.tar.gz
+docker compose up -d   # بدون --build</code></pre>
+      <p class="prose muted">فایل‌های <code>docker-compose.yml</code> و <code>.env</code> را هم همراه ایمیج منتقل کنید. پس از نصب، سامانه هیچ ارتباطی با اینترنت لازم ندارد.</p>
+    </section>
+
+    <section id="env">
+      <div class="sec-head"><span class="n">۸</span><h2>پیکربندی</h2></div>
+      <p class="prose">تنظیمات زیرساختی از متغیرهای محیطی (فایل <code>.env</code>) خوانده می‌شوند. باقی تنظیمات، از جمله نام و لوگو، رنگ‌ها، منطقه زمانی، سیاست رمز و هوش مصنوعی، از «پنل مدیریت ← تنظیمات سامانه» تغییر می‌کنند.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>متغیر</th><th>پیش‌فرض</th><th>توضیح</th></tr></thead>
+        <tbody>
+          <tr><td><code>PRISM_PORT</code></td><td><code>8080</code></td><td>درگاه روی سرور میزبان</td></tr>
+          <tr><td><code>PRISM_ADMIN_EMAIL</code> / <code>PRISM_ADMIN_PASSWORD</code></td><td>—</td><td>مدیر اولیه؛ فقط در اولین اجرا ساخته می‌شود</td></tr>
+          <tr><td><code>PRISM_SECURE_COOKIES</code></td><td><code>false</code></td><td>پشت HTTPS مقدار <code>true</code> بگذارید</td></tr>
+          <tr><td><code>TRUST_PROXY</code></td><td><code>false</code></td><td>پشت پروکسی معکوس <code>true</code> تا IP واقعی کاربران ثبت شود</td></tr>
+          <tr><td><code>PRISM_JWT_SECRET</code> / <code>PRISM_ENCRYPTION_KEY</code></td><td>تولید خودکار در <code>/data</code></td><td>کلید نشست و کلید رمزنگاری اطلاعات اتصال</td></tr>
+          <tr><td><code>TZ</code></td><td><code>Asia/Tehran</code></td><td>منطقه زمانی سرور و پیش‌فرض سامانه؛ در تنظیمات قابل تغییر</td></tr>
+          <tr><td><code>PRISM_DEMO</code></td><td><code>on</code></td><td>پایگاه داده و داشبورد نمونه؛ در محیط عملیاتی <code>off</code></td></tr>
+          <tr><td><code>PRISM_SCHEDULER</code></td><td><code>on</code></td><td>زمان‌بند پایپ‌لاین‌ها</td></tr>
+          <tr><td><code>PRISM_HEALTH_CHECKS</code></td><td><code>on</code></td><td>بررسی دوره‌ای سلامت اتصال‌ها</td></tr>
+          <tr><td><code>PRISM_QUERY_MAX_ROWS</code></td><td><code>50000</code></td><td>سقف سطر هر کوئری</td></tr>
+          <tr><td><code>PRISM_QUERY_TIMEOUT_MS</code></td><td><code>30000</code></td><td>حداکثر زمان هر کوئری</td></tr>
+          <tr><td><code>PRISM_MAX_UPLOAD_MB</code></td><td><code>25</code></td><td>حداکثر حجم بسته داشبورد</td></tr>
+          <tr><td><code>PRISM_SQLITE_ROOTS</code></td><td>—</td><td>مسیرهای مجاز برای اتصال SQLite (جداشده با <code>:</code>)</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note"><strong>کلید رمزنگاری:</strong> اطلاعات ورود پایگاه‌های داده با کلیدی رمز می‌شود که در <code>/data/.encryption-key</code> ذخیره است، مگر اینکه <code>PRISM_ENCRYPTION_KEY</code> را خودتان بدهید. اگر این کلید از دست برود، همه اتصال‌ها باید دوباره وارد شوند. حتماً همراه پشتیبان نگه دارید.</div>
+    </section>
+
+    <section id="https">
+      <div class="sec-head"><span class="n">۹</span><h2>HTTPS و پروکسی معکوس</h2></div>
+      <p class="prose">در محیط عملیاتی، داده‌نما را پشت یک پروکسی معکوس با گواهی TLS قرار دهید و درگاه ۸۰۸۰ را فقط روی شبکه داخلی سرور باز بگذارید. نمونه Nginx:</p>
+      <pre><code>server {
+    listen 443 ssl http2;
+    server_name dadehnama.example.ir;
+    ssl_certificate     /etc/ssl/dadehnama.crt;
+    ssl_certificate_key /etc/ssl/dadehnama.key;
+    client_max_body_size 30m;          # بزرگ‌تر از PRISM_MAX_UPLOAD_MB
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 120s;          # پایپ‌لاین‌ها و کوئری‌های طولانی
+    }
+}
+server { listen 80; server_name dadehnama.example.ir; return 301 https://$host$request_uri; }</code></pre>
+      <p class="prose">سپس در <code>.env</code> مقدار <code>PRISM_SECURE_COOKIES=true</code> و <code>TRUST_PROXY=true</code> بگذارید و <code>docker compose up -d</code> را دوباره اجرا کنید.</p>
+    </section>
+
+    <section id="first">
+      <div class="sec-head"><span class="n">۱۰</span><h2>پس از نصب</h2></div>
+      <ol class="steps">
+        <li><span>با مدیر اولیه وارد شوید و رمز را تغییر دهید.</span></li>
+        <li><span>در «تنظیمات سامانه» نام، لوگو، رنگ، متن صفحه ورود، راه ارتباط با پشتیبانی و منطقه زمانی را تعیین کنید.</span></li>
+        <li><span>در «گروه‌ها و بخش‌ها» ساختار سازمان را تا سه سطح بسازید و دسترسی دیدن هر بخش را تنظیم کنید.</span></li>
+        <li><span>در «نقش‌ها و مجوزها» نقش‌های آماده را بررسی کنید و در صورت نیاز نقش تازه بسازید.</span></li>
+        <li><span>کاربران را با گروه سازمانی و نقش تعریف کنید. برای امنیت سطر، ویژگی‌هایی مثل منطقه را به کاربر بدهید.</span></li>
+        <li><span>اتصال به دیتاورهاوس را با کاربر فقط‌خواندنی بسازید و «آزمون اتصال» را بزنید.</span></li>
+        <li><span>دیتاست‌ها را تعریف کنید و «بسته هوش مصنوعی سازندگان» را در اختیار تیم‌ها قرار دهید.</span></li>
+        <li><span>در صورت نیاز سرویس هوش مصنوعی استودیو را در «تنظیمات سامانه ← هوش مصنوعی» وصل کنید.</span></li>
+        <li><span>در محیط عملیاتی <code>PRISM_DEMO=off</code> بگذارید یا داشبورد و اتصال نمونه را حذف کنید.</span></li>
+      </ol>
+    </section>
+
+    <section id="backup">
+      <div class="sec-head"><span class="n">۱۱</span><h2>پشتیبان‌گیری و بازیابی</h2></div>
+      <div class="prose">
+        <p>همه اطلاعات ماندگار در volume ‏<code>/data</code> است:</p>
+        <ul>
+          <li><code>prism.db</code>: کاربران، نقش‌ها، گروه‌ها، اتصال‌ها، دیتاست‌ها، تنظیمات و لاگ‌ها</li>
+          <li><code>warehouse.db</code>: انبار داده سامانه (خروجی پایپ‌لاین‌ها)</li>
+          <li><code>dashboards/</code> و <code>files/</code> و <code>branding/</code>: نسخه‌های داشبورد، فایل‌ها و لوگو</li>
+          <li><code>.encryption-key</code> و <code>.jwt-secret</code>: کلیدهای سامانه</li>
+        </ul>
+      </div>
+      <pre><code># پشتیبان روزانه (چند ثانیه توقف)
+docker compose stop prism
+docker run --rm -v prism_prism-data:/data -v "$PWD/backup":/backup alpine \
+  tar czf /backup/dadehnama-$(date +%F).tar.gz -C /data .
+docker compose start prism
+
+# بازیابی
+docker compose stop prism
+docker run --rm -v prism_prism-data:/data -v "$PWD/backup":/backup alpine \
+  sh -c "rm -rf /data/* /data/.[!.]* ; tar xzf /backup/dadehnama-2026-11-26.tar.gz -C /data"
+docker compose start prism</code></pre>
+      <p class="prose muted">نام volume را با <code>docker volume ls</code> بررسی کنید؛ پیشوند آن نام پوشه پروژه است. پشتیبان را روی سرور دیگری نگه دارید.</p>
+    </section>
+
+    <section id="upgrade">
+      <div class="sec-head"><span class="n">۱۲</span><h2>به‌روزرسانی</h2></div>
+      <ol class="steps">
+        <li><span>از <code>/data</code> پشتیبان بگیرید.</span></li>
+        <li><span>سورس نسخه جدید را جایگزین کنید. فایل <code>.env</code> را نگه دارید.</span></li>
+        <li><span><code>docker compose up -d --build</code> را اجرا کنید (در شبکه بدون اینترنت، ایمیج جدید را <code>docker load</code> کنید).</span></li>
+        <li><span>تغییرات ساختار پایگاه داده سامانه در اولین اجرا خودکار اعمال می‌شود؛ وضعیت را با <code>docker compose logs -f prism</code> دنبال کنید.</span></li>
+      </ol>
+    </section>
+
+    <section id="harden">
+      <div class="sec-head"><span class="n">۱۳</span><h2>چک‌لیست امنیتی</h2></div>
+      <div class="grid2">
+        <div class="card"><h4>شبکه</h4><ul><li>فقط HTTPS؛ درگاه ۸۰۸۰ فقط داخلی</li><li><code>PRISM_SECURE_COOKIES=true</code> و <code>TRUST_PROXY=true</code></li><li>خروجی کانتینر فقط به پایگاه‌های لازم</li></ul></div>
+        <div class="card"><h4>داده</h4><ul><li>کاربر فقط‌خواندنی برای هر پایگاه</li><li>اتصال‌ها با گزینه «فقط‌خواندنی»</li><li>امنیت سطر برای داده‌های حساس</li></ul></div>
+        <div class="card"><h4>دسترسی</h4><ul><li>حداقل دو مدیر با رمز قوی</li><li>نقش‌های میانی به‌جای نقش مدیر کامل</li><li>بررسی دوره‌ای «گزارش رویدادها»</li></ul></div>
+        <div class="card"><h4>نگهداری</h4><ul><li>پشتیبان روزانه همراه کلید رمزنگاری</li><li><code>PRISM_DEMO=off</code> در محیط عملیاتی</li><li>هوش مصنوعی داخلی یا ارسال نکردن داده نمونه</li></ul></div>
+      </div>
+    </section>
+
+    <section id="trouble">
+      <div class="sec-head"><span class="n">۱۴</span><h2>رفع اشکال</h2></div>
+      <div class="tbl"><table>
+        <thead><tr><th>نشانه</th><th>علت محتمل</th><th>راه‌حل</th></tr></thead>
+        <tbody>
+          <tr><td>کانتینر <code>unhealthy</code> است</td><td>خطای راه‌اندازی یا دسترسی به <code>/data</code></td><td><code>docker compose logs prism</code> را ببینید؛ مالک volume باید کاربر <code>node</code> باشد</td></tr>
+          <tr><td>ورود انجام می‌شود ولی بلافاصله خارج می‌شود</td><td><code>PRISM_SECURE_COOKIES=true</code> بدون HTTPS</td><td>یا HTTPS راه‌اندازی کنید یا مقدار را <code>false</code> بگذارید</td></tr>
+          <tr><td>آزمون اتصال «timeout» می‌دهد</td><td>فایروال یا درگاه بسته</td><td>از سرور با <code>nc -vz host port</code> امتحان کنید یا از تونل SSH استفاده کنید</td></tr>
+          <tr><td>پایگاه روی خود سرور در دسترس نیست</td><td><code>localhost</code> داخل کانتینر به خود کانتینر اشاره می‌کند</td><td>میزبان را <code>host.docker.internal</code> بنویسید</td></tr>
+          <tr><td>متن فارسی از SQL Server یا MySQL به‌هم‌ریخته است</td><td>ستون غیر یونیکد یا collation نادرست</td><td>از <code>NVARCHAR</code> و <code>utf8mb4</code> استفاده کنید</td></tr>
+          <tr><td>آپلود داشبورد بزرگ خطای ۴۱۳ می‌دهد</td><td>سقف پروکسی معکوس</td><td><code>client_max_body_size</code> را بزرگ‌تر کنید</td></tr>
+          <tr><td>زمان‌بندی‌ها ساعت اشتباه اجرا می‌شوند</td><td>منطقه زمانی</td><td>«تنظیمات سامانه ← زمان و منطقه زمانی» را بررسی کنید</td></tr>
+          <tr><td>کاربر خطایی همراه «کد پیگیری» می‌بیند</td><td>—</td><td>کد را در «مانیتورینگ فنی ← خطاها و ردیابی» وارد کنید تا کل مسیر درخواست نمایش داده شود</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <footer>داده‌نما · رصد هوشمند داده · راهنمای نصب و الزامات، نسخه ۱٫۰</footer>
+  </main>
+</div>

@@ -1,0 +1,445 @@
+<title>معرفی داده‌نما</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a reading column with a sticky table of contents at the inline-start (right) edge; sections are numbered because the document is read in order. */
+:root {
+  --bg: #f6f6f4; --surface: #ffffff; --sunken: #eeeeeb; --fg: #17171a; --muted: #5d5d66; --line: #dedeE2;
+  --accent: #b4520f; --accent-soft: #fbeee2; --accent-fg: #ffffff; --ok: #0f7a55; --warn: #9a6400;
+  --font-body: "Vazirmatn", "Tahoma", sans-serif; --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e0e10; --surface: #16161a; --sunken: #1d1d22; --fg: #f1f1ee; --muted: #a3a3ab; --line: #2a2a31;
+  --accent: #f5a524; --accent-soft: #2a1f0e; --accent-fg: #1d1404; --ok: #34d399; --warn: #fbbf24; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e0e10; --surface: #16161a; --sunken: #1d1d22; --fg: #f1f1ee; --muted: #a3a3ab; --line: #2a2a31;
+  --accent: #f5a524; --accent-soft: #2a1f0e; --accent-fg: #1d1404; --ok: #34d399; --warn: #fbbf24; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.95; direction: rtl;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+code, kbd { font-family: var(--font-mono); font-size: .86em; background: var(--sunken); border: 1px solid var(--line); border-radius: 5px; padding: 0 .35em; direction: ltr; unicode-bidi: isolate; }
+pre { font-family: var(--font-mono); font-size: 13px; line-height: 1.7; background: var(--sunken); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; direction: ltr; text-align: left; margin: 0; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.45; margin: 0; }
+h2 { font-size: 1.65rem; font-weight: 800; }
+h3 { font-size: 1.15rem; font-weight: 700; margin-top: 2rem; }
+p { margin: .6rem 0; }
+ul, ol { margin: .4rem 0; padding-inline-start: 1.3rem; }
+li { margin: .2rem 0; }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+
+.shell { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 48px; padding-block: 40px 80px; }
+@media (max-width: 960px) { .shell { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 24px 60px; } .toc { display: none; } }
+.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 14px; max-height: calc(100vh - 48px); overflow-y: auto; }
+.toc p { font-size: 12px; letter-spacing: .02em; color: var(--muted); margin: 0 0 .5rem; }
+.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: t; }
+.toc li { counter-increment: t; margin: 0; }
+.toc a { display: flex; gap: .6rem; padding: .3rem .6rem; border-radius: 7px; color: var(--muted); text-decoration: none; line-height: 1.6; }
+.toc a::before { content: counter(t, persian); color: var(--accent); font-variant-numeric: tabular-nums; min-width: 1.1em; }
+.toc a:hover { background: var(--sunken); color: var(--fg); }
+main { min-width: 0; }
+
+.hero { padding-bottom: 2rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+.hero .eyebrow { display: inline-flex; align-items: center; gap: .5rem; font-size: 13px; color: var(--accent); font-weight: 600; }
+.hero .eyebrow svg { width: 26px; height: 26px; }
+.hero h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); font-weight: 800; margin-top: .6rem; letter-spacing: 0; }
+.hero h1 span { color: var(--accent); }
+.hero .lead { font-size: 1.15rem; color: var(--muted); max-width: 62ch; margin-top: .8rem; }
+.facts { display: flex; flex-wrap: wrap; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-top: 1.8rem; }
+.facts div { background: var(--surface); padding: 14px 16px; flex: 1 1 130px; }
+.facts b { display: block; font-size: 1.7rem; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.facts span { font-size: 13px; color: var(--muted); }
+
+section { padding-top: 3rem; scroll-margin-top: 16px; }
+.sec-head { display: flex; align-items: baseline; gap: .8rem; margin-bottom: .6rem; }
+.sec-head .n { font-size: 14px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.prose { max-width: 70ch; }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; margin-top: 1rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; min-width: 0; }
+.card h4 { margin: 0 0 .3rem; font-size: 1rem; font-weight: 700; }
+.card p, .card li { font-size: 14.5px; color: var(--muted); }
+.card ul { padding-inline-start: 1.1rem; }
+
+figure { margin: 1.4rem 0; }
+figure img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--sunken); }
+figcaption { font-size: 13px; color: var(--muted); margin-top: .5rem; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin-top: 1rem; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+th, td { padding: 10px 14px; text-align: right; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { font-size: 13px; color: var(--muted); font-weight: 600; background: var(--sunken); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; }
+
+.note { border: 1px solid var(--line); border-inline-start: 3px solid var(--accent); background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; margin: 1rem 0; font-size: 15px; }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 999px; background: var(--sunken); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pill.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+/* architecture flow */
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 1.2rem; align-items: stretch; }
+.flow .node { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; position: relative; min-width: 0; }
+.flow .node b { display: block; font-size: 14px; }
+.flow .node span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.7; margin-top: 4px; }
+.flow .node.key { border-color: var(--accent); }
+.flow .node:not(:last-child)::after { content: "←"; position: absolute; inset-inline-end: -10px; top: 50%; transform: translate(-50%, -50%); color: var(--accent); font-weight: 700; background: var(--bg); line-height: 1; padding: 2px 0; }
+.flow-etl { margin-top: 10px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.flow-etl .node { grid-column: 2 / span 2; background: var(--sunken); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--muted); }
+@media (max-width: 760px) {
+  .flow, .flow-etl { grid-template-columns: minmax(0, 1fr); }
+  .flow .node:not(:last-child)::after { content: "↓"; inset-inline-end: auto; inset-inline-start: 50%; top: auto; bottom: -15px; transform: translateX(50%); }
+  .flow-etl .node { grid-column: auto; }
+}
+
+.steps { counter-reset: s; list-style: none; padding: 0; margin-top: 1rem; display: grid; gap: 10px; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .8rem; align-items: start; margin: 0; }
+.steps li::before { content: counter(s, persian); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: .6rem; }
+.sw { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px 3px 4px; background: var(--surface); }
+.sw i { width: 18px; height: 18px; border-radius: 50%; display: inline-block; background: linear-gradient(90deg, var(--a) 50%, var(--b) 50%); }
+details { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 12px 16px; margin-top: 10px; }
+details summary { cursor: pointer; font-weight: 600; }
+details[open] summary { margin-bottom: .4rem; }
+footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+</style>
+
+<div class="shell">
+  <nav class="toc" aria-label="فهرست">
+    <p>فهرست</p>
+    <ol>
+      <li><a href="#intro">داده‌نما چیست</a></li>
+      <li><a href="#arch">مسیر داده</a></li>
+      <li><a href="#views">پنل کاربر و پنل مدیریت</a></li>
+      <li><a href="#dashboards">داشبوردها و میزبانی</a></li>
+      <li><a href="#studio">استودیو و تایید انتشار</a></li>
+      <li><a href="#data">موتور داده و اتصال‌ها</a></li>
+      <li><a href="#etl">دیتاست، امنیت سطر و ETL</a></li>
+      <li><a href="#groups">گروه‌ها و بخش‌ها</a></li>
+      <li><a href="#discussion">گفت‌وگو و ناظر داده</a></li>
+      <li><a href="#access">کاربران، نقش‌ها و مجوزها</a></li>
+      <li><a href="#monitor">آمار استفاده و مانیتورینگ</a></li>
+      <li><a href="#notify">اعلان‌ها و تازه‌ها</a></li>
+      <li><a href="#calendar">تقویم شمسی و زمان</a></li>
+      <li><a href="#brand">هویت بصری</a></li>
+      <li><a href="#security">امنیت</a></li>
+      <li><a href="#builders">راهنمای سازندگان داشبورد</a></li>
+      <li><a href="#tech">فناوری‌ها</a></li>
+      <li><a href="#faq">پرسش‌های رایج</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <span class="eyebrow">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--fg)"/><path d="M16 7 25 24H7Z" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 7v17" stroke="var(--bg)" stroke-width="2" opacity=".75"/></svg>
+        معرفی سامانه · نسخه ۱٫۰
+      </span>
+      <h1>داده‌نما، <span>رصد هوشمند داده</span></h1>
+      <p class="lead">سامانه‌ای سازمانی برای ساخت، میزبانی و انتشار داشبورد روی داده‌های واقعی سازمان. داده مستقیم از دیتاورهاوس و پایگاه‌های داده خوانده می‌شود، داشبوردها با کمک هوش مصنوعی ساخته می‌شوند و هر کاربر فقط بخش‌ها و داده‌هایی را می‌بیند که اجازه‌اش را دارد.</p>
+      <div class="facts">
+        <div><b>۱۲</b><span>نوع اتصال پایگاه داده و API</span></div>
+        <div><b>۱۷</b><span>گام تبدیل داده در ETL</span></div>
+        <div><b>۲۶</b><span>مجوز دسترسی</span></div>
+        <div><b>۹</b><span>نقش آماده، به‌علاوه نقش‌های دلخواه</span></div>
+        <div><b>۳</b><span>سطح گروه سازمانی</span></div>
+      </div>
+    </header>
+
+    <section id="intro">
+      <div class="sec-head"><span class="n">۱</span><h2>داده‌نما چیست</h2></div>
+      <div class="prose">
+        <p>در بیشتر سازمان‌ها داده در دیتاورهاوس آماده است، اما رساندن آن به دست مدیران و کارشناسان به شکل داشبورد کند و پرهزینه است. داده‌نما این فاصله را کوتاه می‌کند: تیم‌ها داشبورد را با هوش مصنوعی به‌صورت یک صفحه HTML5 می‌سازند، سامانه آن را به داده واقعی وصل می‌کند، و پس از تایید مدیر در بخش مربوط منتشر می‌شود.</p>
+        <p>این گروه‌ها از سامانه استفاده می‌کنند:</p>
+        <div class="grid2">
+          <div class="card"><h4>کاربران</h4><p>داشبوردهای بخش‌های خود را در منو می‌بینند، فیلتر می‌کنند و داده را به‌روز دنبال می‌کنند.</p></div>
+          <div class="card"><h4>سازندگان داشبورد</h4><p>در استودیو یا با دستیار هوش مصنوعی خود داشبورد می‌سازند، روی داده واقعی امتحان می‌کنند و برای انتشار می‌فرستند.</p></div>
+          <div class="card"><h4>مهندسان داده</h4><p>اتصال به پایگاه‌ها، دیتاست‌ها، امنیت سطر و پایپ‌لاین‌های ETL را مدیریت می‌کنند.</p></div>
+          <div class="card"><h4>ناظران داده و حکمرانی داده</h4><p>داشبوردهای بخش خود را تایید می‌کنند، یادداشت تحلیلی می‌نویسند و به نظرها و درخواست‌های کاربران رسیدگی می‌کنند.</p></div>
+          <div class="card"><h4>مدیران سامانه</h4><p>کاربران، گروه‌ها، نقش‌ها، تایید انتشار، هویت بصری، آمار استفاده و پایش فنی را در اختیار دارند.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="arch">
+      <div class="sec-head"><span class="n">۲</span><h2>مسیر داده</h2></div>
+      <p class="prose">مسیر اصلی، <strong>خواندن زنده از دیتاورهاوس</strong> است؛ داده کپی نمی‌شود. در موارد خاص مدیر می‌تواند داده یا ویوهای دیتاورهاوس را با پایپ‌لاین ETL در «انبار داده سامانه» ذخیره کند تا داشبورد سریع‌تر شود یا بار دیتاورهاوس کم شود.</p>
+      <div class="flow" role="img" aria-label="منابع داده، موتور اتصال، دیتاست، داشبورد، کاربر">
+        <div class="node"><b>منابع داده</b><span>دیتاورهاوس، پایگاه‌های عملیاتی، فایل، API</span></div>
+        <div class="node key"><b>موتور اتصال</b><span>فقط‌خواندنی، تونل SSH، کش و ادغام درخواست‌ها</span></div>
+        <div class="node key"><b>دیتاست</b><span>کوئری پارامتری، امنیت سطر، تاریخ شمسی</span></div>
+        <div class="node"><b>داشبورد</b><span>صفحه HTML5 در محیط ایزوله، داده فقط از SDK</span></div>
+        <div class="node"><b>کاربر</b><span>فقط بخش‌ها و داده‌های مجاز</span></div>
+      </div>
+      <div class="flow-etl"><div class="node">مسیر جانبی: پایپ‌لاین ETL ← «انبار داده سامانه» ← دیتاست</div></div>
+      <p class="prose muted">داشبورد هیچ‌وقت مستقیم به پایگاه داده وصل نمی‌شود و هیچ درخواست شبکه‌ای از داخل آن مجاز نیست. هر داده‌ای از مسیر سامانه و با دسترسی همان کاربر عبور می‌کند.</p>
+    </section>
+
+    <section id="views">
+      <div class="sec-head"><span class="n">۳</span><h2>پنل کاربر و پنل مدیریت</h2></div>
+      <div class="prose">
+        <p>سامانه دو نمای جدا دارد. کاربران پس از ورود به <strong>پنل کاربر</strong> می‌روند: میز کار، داشبوردهای اخیر و پربازدید، و منوی «بخش‌ها» که فقط گروه‌هایی را نشان می‌دهد که کاربر اجازه دیدنشان را دارد. مدیران پس از ورود به <strong>پنل مدیریت</strong> می‌روند و با یک دکمه در سربرگ بین دو نما جابه‌جا می‌شوند. منوی پنل مدیریت برای هر نقش فقط بخش‌های مجاز همان نقش را نشان می‌دهد.</p>
+      </div>
+      <div class="pair">
+        <figure><img src="img/user-home.jpg" alt="پنل کاربر: میز کار و منوی بخش‌ها" loading="lazy" width="1440" height="860"><figcaption>پنل کاربر: میز کار و منوی «بخش‌ها» برای یک کارشناس حسابداری</figcaption></figure>
+        <figure><img src="img/admin-home.jpg" alt="پیشخوان مدیریت" loading="lazy" width="1440" height="860"><figcaption>پیشخوان مدیریت: موارد نیازمند توجه با رنگ هشدار</figcaption></figure>
+      </div>
+      <p class="prose">ناظران داده و کاربران حکمرانی داده پس از ورود به صفحه «نظرات و درخواست‌ها» می‌روند. هر کاربر در «حساب کاربری من» نام و سمت خود، گروه سازمانی، بخش‌ها و مجوزهایش، حالت نمایش، تغییر رمز، ورودهای اخیر و «خروج از دستگاه‌های دیگر» را دارد.</p>
+    </section>
+
+    <section id="dashboards">
+      <div class="sec-head"><span class="n">۴</span><h2>داشبوردها و میزبانی</h2></div>
+      <div class="prose">
+        <p>هر داشبورد یک فایل <code>index.html</code> (یا یک بسته ZIP) است که با HTML5، CSS و JavaScript ساده نوشته می‌شود و در یک <strong>محیط ایزوله</strong> اجرا می‌شود. داده‌ها فقط از راه <code>Prism.data()</code> می‌رسند و داشبورد به هیچ آدرس دیگری دسترسی ندارد.</p>
+        <ul>
+          <li><strong>Manifest</strong> داخل HTML، دیتاست‌ها، ستون‌ها و فیلترهای داشبورد را اعلام می‌کند. سامانه هنگام آپلود آن را بررسی و هشدارها را نمایش می‌دهد.</li>
+          <li><strong>اتصال داده:</strong> هر اسلات Manifest به یک دیتاست سامانه وصل می‌شود و ستون‌ها و پارامترها خودکار مقایسه می‌شوند.</li>
+          <li><strong>نسخه‌ها:</strong> هر آپلود یک نسخه تازه است؛ پیش‌نمایش و بازگشت به هر نسخه.</li>
+          <li><strong>فیلترها:</strong> انتخابی، چندانتخابی، متن، عدد، تاریخ، بازه تاریخ و سال، فصل یا ماه شمسی، با انتخابگر تقویم شمسی.</li>
+          <li>به‌روزرسانی خودکار، تمام‌صفحه و حالت نمایشگر سالن (kiosk)، حالت روشن و تیره، نشان‌کردن، اشتراک با کاربر، نقش یا گروه.</li>
+          <li>خطاهای JavaScript داشبورد خودکار به مانیتورینگ گزارش می‌شوند.</li>
+        </ul>
+      </div>
+      <figure><img src="img/dashboard.jpg" alt="داشبورد فروش نمونه" loading="lazy" width="1440" height="860"><figcaption>داشبورد نمونه فروش با فیلتر منطقه و سال، روی داده زنده</figcaption></figure>
+    </section>
+
+    <section id="studio">
+      <div class="sec-head"><span class="n">۵</span><h2>استودیو داشبورد و تایید انتشار</h2></div>
+      <div class="prose">
+        <p>استودیو جایی است که کاربرِ دارای مجوز، داشبورد را <strong>داخل خود سامانه</strong> می‌سازد:</p>
+        <ol class="steps">
+          <li><span>دیتاست‌هایی را که اجازه استفاده از آن‌ها را دارد انتخاب می‌کند و می‌نویسد چه می‌خواهد ببیند.</span></li>
+          <li><span>داشبورد اولیه ساخته می‌شود و همان لحظه روی داده واقعی پیش‌نمایش می‌شود.</span></li>
+          <li><span>با درخواست‌های بعدی («نمودار مناطق را افقی کن») یا ویرایش مستقیم کد آن را کامل می‌کند. هر تغییر یک نسخه است و بازگشت‌پذیر.</span></li>
+          <li><span>«ارسال برای انتشار» را می‌زند و بخش منو را انتخاب می‌کند.</span></li>
+          <li><span>ناظر داده همان بخش یا تاییدکننده انتشار آن را روی داده واقعی بررسی می‌کند و منتشر می‌کند، یا با توضیح برای اصلاح برمی‌گرداند. هر دو طرف اعلان دریافت می‌کنند و اعضای بخش از داشبورد تازه باخبر می‌شوند.</span></li>
+        </ol>
+        <p>وقتی داشبورد منتشرشده دوباره ویرایش می‌شود، کاربران تا تایید بعدی همان <strong>نسخه تاییدشده</strong> را می‌بینند.</p>
+        <div class="note"><strong>اتصال هوش مصنوعی:</strong> تا وقتی سرویس هوش مصنوعی وصل نشده، سازنده داخلی از روی داده‌ها قالب پایه را می‌سازد. مدیر در «تنظیمات سامانه ← هوش مصنوعی» هر سرویس سازگار با OpenAI را وصل می‌کند، چه ابری و چه سرور داخلی مثل vLLM، Ollama یا LiteLLM. کلید رمزنگاری‌شده و فقط‌نوشتنی است. به‌طور پیش‌فرض فقط نام و نوع ستون‌ها به هوش مصنوعی فرستاده می‌شود و داده واقعی از سازمان خارج نمی‌شود.</div>
+      </div>
+      <figure><img src="img/studio.jpg" alt="استودیو داشبورد" loading="lazy" width="1440" height="860"><figcaption>استودیو: پیش‌نمایش زنده، درخواست تغییر، کد، داده‌ها و تاریخچه نسخه‌ها</figcaption></figure>
+    </section>
+
+    <section id="data">
+      <div class="sec-head"><span class="n">۶</span><h2>موتور داده و اتصال‌ها</h2></div>
+      <div class="tbl"><table>
+        <thead><tr><th>خانواده</th><th>پایگاه‌ها و منابع</th></tr></thead>
+        <tbody>
+          <tr><td>PostgreSQL و هم‌خانواده</td><td>PostgreSQL، Amazon Redshift، CockroachDB، TimescaleDB</td></tr>
+          <tr><td>MySQL</td><td>MySQL، MariaDB</td></tr>
+          <tr><td>سازمانی</td><td>Microsoft SQL Server، Oracle (بدون نیاز به Oracle Client)</td></tr>
+          <tr><td>تحلیلی و NoSQL</td><td>ClickHouse، MongoDB</td></tr>
+          <tr><td>سبک و فایل</td><td>SQLite، فایل CSV و Excel، REST API</td></tr>
+        </tbody>
+      </table></div>
+      <div class="grid2">
+        <div class="card"><h4>پایگاه داده روی سرور دیگر</h4><p>اتصال با IP یا نام سرور، یا از طریق <strong>تونل SSH</strong> وقتی درگاه پایگاه داده از بیرون بسته است.</p></div>
+        <div class="card"><h4>فقط‌خواندنی</h4><p>کوئری‌های تغییردهنده در اتصال‌های فقط‌خواندنی رد می‌شوند و مقادیر پارامترها همیشه به‌صورت امن (bind) ارسال می‌شوند.</p></div>
+        <div class="card"><h4>کارایی</h4><p>کش با زمان انقضا، ادغام درخواست‌های هم‌زمان یکسان، سقف سطر و زمان برای هر اتصال.</p></div>
+        <div class="card"><h4>سلامت</h4><p>بررسی دوره‌ای اتصال‌ها، زمان پاسخ و آمار بار هر پایگاه در مانیتورینگ فنی.</p></div>
+      </div>
+      <p class="muted">اطلاعات ورود پایگاه‌های داده با AES-256-GCM رمزنگاری و ذخیره می‌شود و هرگز به مرورگر نمی‌رسد.</p>
+    </section>
+
+    <section id="etl">
+      <div class="sec-head"><span class="n">۷</span><h2>دیتاست، امنیت سطر و ETL</h2></div>
+      <div class="prose">
+        <p><strong>دیتاست</strong> یک کوئری روی یک اتصال است، با پارامترهای تعریف‌شده (متن، عدد، تاریخ، سال، فصل یا ماه شمسی). همین دیتاست به یک یا چند داشبورد داده می‌دهد.</p>
+        <p><strong>امنیت سطح سطر (RLS):</strong> در کوئری می‌توان از ویژگی‌های کاربر استفاده کرد؛ مثلاً با <code>{{user.region}}</code> هر کاربر فقط داده منطقه خودش را می‌بیند، حتی اگر داشبورد مشترک باشد.</p>
+        <p><strong>ETL:</strong> پایپ‌لاین داده را از اتصال، فایل، جدول یا دیتاست می‌خواند، با <span class="num">۱۷</span> گام تبدیل می‌کند و در مقصد بارگذاری می‌کند. حالت‌های بارگذاری جایگزینی، افزودن و به‌روزرسانی/درج (upsert) هستند، با بارگذاری افزایشی.</p>
+        <p class="muted">گام‌ها: انتخاب ستون، تغییر نام، حذف ستون، فیلتر، تبدیل نوع، ستون محاسباتی، گروه‌بندی و تجمیع، Join، Union، حذف تکراری، مرتب‌سازی، محدودسازی، پر کردن خالی‌ها، پاکسازی متن فارسی (ی/ک عربی و اعداد)، تبدیل تاریخ شمسی، Pivot و SQL دلخواه.</p>
+        <p>زمان‌بندی با cron یا <strong>قاعده‌های شمسی</strong> («اول هر ماه شمسی»، «آخر اسفند»، «روز ۱۵ هر ماه»)، وابستگی بین پایپ‌لاین‌ها، تلاش مجدد و لاگ کامل مرحله‌به‌مرحله.</p>
+      </div>
+    </section>
+
+    <section id="groups">
+      <div class="sec-head"><span class="n">۸</span><h2>گروه‌ها و بخش‌ها</h2></div>
+      <div class="prose">
+        <p>ساختار سازمانی در قالب گروه‌ها تا <strong>سه سطح</strong> تعریف می‌شود (مثلاً «واحد مالی › حسابداری › حقوق و دستمزد»). هر کاربر عضو یک گروه است و هر داشبورد در یک گروه قرار می‌گیرد. منوی «بخش‌ها» برای هر کاربر از همین ساختار ساخته می‌شود.</p>
+        <ul>
+          <li>ساخت، تغییر نام، جابه‌جایی گروه همراه زیرگروه‌ها، و حذف با انتقال کاربران و داشبوردها به گروه دیگر.</li>
+          <li>انتقال یک یا چند داشبورد از یک گروه به گروه دیگر.</li>
+          <li><strong>دسترسی دیدن هر بخش قابل تنظیم است:</strong> بخش عمومی برای همه، یا برای گروه‌ها (همراه زیرگروه‌ها)، نقش‌ها و کاربران مشخص. هر دسترسی به زیربخش‌ها هم می‌رسد.</li>
+          <li>برای هر بخش <strong>ناظر داده</strong> تعیین می‌شود؛ ناظر بخش بالادست، ناظر زیربخش‌ها هم هست.</li>
+        </ul>
+      </div>
+      <figure><img src="img/groups.jpg" alt="مدیریت گروه‌ها و بخش‌ها" loading="lazy" width="1440" height="860"><figcaption>مدیریت گروه‌ها: ساختار درختی، مشخصات، دسترسی دیدن و داشبوردهای هر گروه</figcaption></figure>
+    </section>
+
+    <section id="discussion">
+      <div class="sec-head"><span class="n">۹</span><h2>گفت‌وگو، ناظر داده و حکمرانی داده</h2></div>
+      <div class="prose">
+        <p>هر بخش سازمان یک یا چند <strong>ناظر داده</strong> دارد که مدیر سامانه در صفحه «گروه‌ها و بخش‌ها» تعیین می‌کند. ناظر داده بخش خود را مدیریت می‌کند: درخواست‌های انتشار داشبوردهای بخش را تایید یا رد می‌کند، روی داشبوردها یادداشت تحلیلی می‌نویسد و به نظرها و درخواست‌های کاربران بخش رسیدگی می‌کند. نقش آماده <strong>«حکمرانی داده»</strong> همین کار را برای همه بخش‌ها انجام می‌دهد.</p>
+        <p>کنار هر داشبورد دکمه «گفت‌وگو» یک پنل با سه بخش باز می‌کند:</p>
+      </div>
+      <div class="grid2">
+        <div class="card"><h4>تحلیل‌ها</h4><p>یادداشت‌های ناظر داده برای خوانندگان داشبورد؛ یک یادداشت را می‌توان به‌صورت نوار روی خود داشبورد نشان داد.</p></div>
+        <div class="card"><h4>نظرها</h4><p>نظر و پرسش کاربران؛ پس از تایید ناظر داده برای همه بینندگان داشبورد نمایش داده می‌شود و ناظر می‌تواند پاسخ دهد.</p></div>
+        <div class="card"><h4>به تیم داده</h4><p>پیشنهاد، گزارش مشکل داده، درخواست تغییر یا پرسش؛ خصوصی میان کاربر و تیم داده، با وضعیت «دریافت شد، نیاز به گفت‌وگو، تایید و در حال انجام، انجام شد، رد شد» و گفت‌وگوی دوطرفه.</p></div>
+      </div>
+      <figure><img src="img/discussion.jpg" alt="پنل گفت‌وگو کنار داشبورد" loading="lazy" width="1440" height="860"><figcaption>یادداشت تحلیلی روی داشبورد و پنل گفت‌وگو</figcaption></figure>
+      <p class="prose">ناظران داده و کاربران حکمرانی داده پس از ورود مستقیم به صفحه <strong>«نظرات و درخواست‌ها»</strong> می‌روند. آنجا موارد نیازمند اقدام، درخواست‌های انتشار، همه درخواست‌ها و همه نظرها را می‌بینند. فرستنده هر تغییر وضعیت و هر پاسخ را در اعلان‌هایش دریافت می‌کند.</p>
+      <figure><img src="img/inbox.jpg" alt="صفحه نظرات و درخواست‌ها" loading="lazy" width="1440" height="860"><figcaption>صندوق رسیدگی تیم داده</figcaption></figure>
+    </section>
+
+    <section id="access">
+      <div class="sec-head"><span class="n">۱۰</span><h2>کاربران، نقش‌ها و مجوزها</h2></div>
+      <p class="prose">دسترسی در سه لایه کنترل می‌شود: <strong>نقش‌ها</strong> (چه کاری مجاز است)، <strong>دسترسی منبع</strong> (به کدام داشبورد، دیتاست یا اتصال) و <strong>امنیت سطر</strong> (کدام ردیف‌های داده). مجوزهای هر کاربر مجموع مجوزهای نقش‌های اوست.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>نقش آماده</th><th>کاربرد</th></tr></thead>
+        <tbody>
+          <tr><td>مدیر سیستم</td><td>همه مجوزها؛ همیشه کامل می‌ماند تا دسترسی مدیریتی از دست نرود</td></tr>
+          <tr><td>مدیر عملیات</td><td>تقریباً همه کارهای مدیریتی، به‌جز تعریف نقش‌ها و تنظیمات سامانه</td></tr>
+          <tr><td>مدیر کاربران و دسترسی‌ها</td><td>کاربران، گروه‌های سازمانی و دسترسی دیدن بخش‌ها</td></tr>
+          <tr><td>مهندس داده</td><td>اتصال‌ها، دیتاست‌ها و پایپ‌لاین‌ها</td></tr>
+          <tr><td>حکمرانی داده</td><td>دیدن و پیگیری نظرها، ایرادها و درخواست‌های همه داشبوردها و نوشتن یادداشت تحلیلی</td></tr>
+          <tr><td>تاییدکننده انتشار</td><td>بررسی و تایید درخواست‌های انتشار داشبورد</td></tr>
+          <tr><td>سازنده داشبورد</td><td>آپلود، اتصال داده، استودیو</td></tr>
+          <tr><td>پشتیبان فنی</td><td>مشاهده مانیتورینگ، لاگ‌ها و وضعیت اتصال‌ها، بدون تغییر</td></tr>
+          <tr><td>بیننده</td><td>فقط مشاهده داشبوردهای مجاز</td></tr>
+        </tbody>
+      </table></div>
+      <div class="prose">
+        <p>مدیر می‌تواند نقش‌های تازه بسازد، نقش موجود را مبنای نقش جدید قرار دهد و مجوزها را در یک ماتریس تغییر دهد. ماتریس <span class="num">۲۶</span> مجوز در نُه دسته دارد: داشبوردها، دیتاست‌ها، اتصال‌ها، ETL، کاربران، نقش‌ها، استودیو، نظرها و حکمرانی داده، و سیستم.</p>
+        <div class="note"><strong>بدون ارتقای دسترسی:</strong> هیچ‌کس نمی‌تواند نقشی با مجوز بیشتر از مجوزهای خودش بدهد، بسازد یا ویرایش کند. کاربری که مجوز بیشتری دارد را هم نمی‌تواند تغییر دهد یا رمزش را بازنشانی کند. برای همین می‌توان با خیال راحت به چند نفر دسترسی میانی داد.</div>
+      </div>
+    </section>
+
+    <section id="monitor">
+      <div class="sec-head"><span class="n">۱۱</span><h2>آمار استفاده و مانیتورینگ فنی</h2></div>
+      <div class="prose">
+        <p>پایش در دو بخش جداست.</p>
+        <p><strong>آمار استفاده</strong> نشان می‌دهد چه کسانی، چه زمانی و چه داشبوردهایی را می‌بینند. شامل بازدید، بازدیدکننده یکتا، کاربران فعال، نرخ استفاده و ورودها با مقایسه دوره قبل؛ روند روزانه؛ پربازدیدترین داشبوردها با زمان پاسخ داده و خطا؛ داشبوردهای بی‌بازدید و کند؛ بازدید هر بخش؛ ساعت‌ها و روزهای پربازدید و فعال‌ترین کاربران. دوره‌ها ۷، ۳۰ و ۹۰ روزه‌اند.</p>
+      </div>
+      <figure><img src="img/analytics.jpg" alt="آمار استفاده" loading="lazy" width="1440" height="860"><figcaption>آمار استفاده در پنل مدیریت</figcaption></figure>
+      <div class="prose">
+        <p><strong>مانیتورینگ فنی</strong> وضعیت پایپ‌لاین‌ها (با لاگ مرحله‌به‌مرحله و دانلود)، سلامت و بار پایگاه‌های داده، عملکرد داشبوردها، لاگ کامل کوئری‌ها و خطاها را نشان می‌دهد. هر خطایی که کاربر می‌بیند یک <strong>کد پیگیری</strong> دارد؛ با وارد کردن آن در بخش «خطاها و ردیابی»، کل مسیر آن درخواست پیدا می‌شود.</p>
+      </div>
+      <figure><img src="img/monitoring.jpg" alt="مانیتورینگ فنی" loading="lazy" width="1440" height="860"><figcaption>مانیتورینگ فنی: پایپ‌لاین‌ها، پایگاه‌های داده، داشبوردها، کوئری‌ها و خطاها</figcaption></figure>
+    </section>
+
+    <section id="notify">
+      <div class="sec-head"><span class="n">۱۲</span><h2>اعلان‌ها و تازه‌های سامانه</h2></div>
+      <div class="prose">
+        <p><strong>مرکز اعلان‌ها</strong> در سربرگ همه صفحه‌ها شمار اعلان‌های خوانده‌نشده را نشان می‌دهد. اعلان‌های تازه به‌صورت پیام کوتاه هم ظاهر می‌شوند و صفحه «اعلان‌ها» همه آن‌ها را نگه می‌دارد. اعلان‌ها برای این رویدادها فرستاده می‌شوند: داشبورد تازه در بخش کاربر، تایید یا رد نظر، پاسخ تیم داده، تغییر وضعیت درخواست، درخواست انتشار و نتیجه آن، خطای پایپ‌لاین، و اطلاعیه‌های مدیر.</p>
+        <p><strong>اخبار و اطلاعیه‌ها:</strong> مدیر خبر، به‌روزرسانی یا اطلاعیه نگهداری منتشر می‌کند و می‌تواند آن را برای همه کاربران اعلان کند. کنار فرم ورود، فید <strong>«تازه‌های سامانه»</strong> این اخبار و داشبوردهای تازه بخش‌های عمومی را نشان می‌دهد. نام داشبوردهای خصوصی هرگز در صفحه ورود نمایش داده نمی‌شود.</p>
+      </div>
+      <figure><img src="img/login.jpg" alt="صفحه ورود با فید تازه‌های سامانه" loading="lazy" width="1440" height="860"><figcaption>صفحه ورود با فید «تازه‌های سامانه»</figcaption></figure>
+    </section>
+
+    <section id="calendar">
+      <div class="sec-head"><span class="n">۱۳</span><h2>تقویم شمسی و منطقه زمانی</h2></div>
+      <div class="prose">
+        <p>اصل طراحی: <strong>رابط شمسی، داده میلادی</strong>. همه انتخابگرهای تاریخ شمسی‌اند و بازه‌های آماده دارند (امروز، ۷ و ۳۰ روز گذشته، این ماه، ماه گذشته، این فصل، فصل گذشته، امسال، سال گذشته). مقدار ارسالی به پایگاه داده تاریخ میلادی ISO است، پس کوئری‌های دیتاورهاوس تغییر نمی‌کنند.</p>
+        <p>پارامتر «سال، فصل یا ماه شمسی» در دیتاست سه تاریخ میلادی می‌سازد:</p>
+        <pre><code>WHERE order_date &gt;= {{period.from}} AND order_date &lt; {{period.end}}</code></pre>
+        <p><strong>منطقه زمانی</strong> به‌طور پیش‌فرض همان ساعت سرور است و مدیر می‌تواند آن را در تنظیمات تغییر دهد. زمان‌بندی پایپ‌لاین‌ها، «امروز» در دوره‌های شمسی، مرز روزها در آمار و نمایش ساعت‌ها در پنل از آن پیروی می‌کنند.</p>
+      </div>
+    </section>
+
+    <section id="brand">
+      <div class="sec-head"><span class="n">۱۴</span><h2>هویت بصری</h2></div>
+      <div class="prose">
+        <p>از «تنظیمات سامانه» قابل تغییرند: نام و زیرعنوان سامانه، لوگو (PNG، JPG، WebP یا SVG؛ در منو، صفحه ورود و آیکون مرورگر)، عنوان و متن صفحه ورود، راه ارتباط با پشتیبانی، حالت پیش‌فرض تیره یا روشن، و رنگ سامانه از میان هشت رنگ که هرکدام برای حالت تیره و روشن جداگانه تنظیم شده‌اند:</p>
+        <div class="swatches" aria-label="رنگ‌های سامانه">
+          <span class="sw"><i style="--a:#F5A524;--b:#C2410C"></i>کهربا</span>
+          <span class="sw"><i style="--a:#2DD4BF;--b:#0F766E"></i>فیروزه</span>
+          <span class="sw"><i style="--a:#60A5FA;--b:#1D4ED8"></i>لاجورد</span>
+          <span class="sw"><i style="--a:#34D399;--b:#047857"></i>زمرد</span>
+          <span class="sw"><i style="--a:#FB7185;--b:#BE123C"></i>انار</span>
+          <span class="sw"><i style="--a:#A78BFA;--b:#6D28D9"></i>یاس بنفش</span>
+          <span class="sw"><i style="--a:#FACC15;--b:#A16207"></i>زعفران</span>
+          <span class="sw"><i style="--a:#F9A8D4;--b:#BE185D"></i>گل‌بهی</span>
+        </div>
+        <p>رنگ انتخابی به داشبوردها هم می‌رسد (<code>var(--prism-accent)</code>) تا داشبوردها با سامانه هماهنگ باشند.</p>
+      </div>
+      <figure><img src="img/settings.jpg" alt="تنظیمات هویت بصری" loading="lazy" width="1440" height="860"><figcaption>تنظیمات سامانه با پیش‌نمایش زنده</figcaption></figure>
+    </section>
+
+    <section id="security">
+      <div class="sec-head"><span class="n">۱۵</span><h2>امنیت</h2></div>
+      <div class="grid2">
+        <div class="card"><h4>احراز هویت</h4><ul><li>رمز با bcrypt، سیاست طول رمز</li><li>قفل خودکار پس از تلاش‌های ناموفق</li><li>نشست httpOnly با محافظت CSRF</li><li>ابطال نشست‌ها با تغییر رمز</li></ul></div>
+        <div class="card"><h4>داشبوردهای آپلودی</h4><ul><li>اجرا در iframe ایزوله با CSP سخت‌گیرانه</li><li>بدون دسترسی شبکه، کوکی یا صفحه اصلی</li><li>بررسی محتوای فایل‌ها هنگام آپلود</li></ul></div>
+        <div class="card"><h4>داده</h4><ul><li>کوئری‌های پارامتری (bind)، محافظ فقط‌خواندنی</li><li>رمزنگاری اطلاعات اتصال</li><li>امنیت سطح سطر برای هر کاربر</li></ul></div>
+        <div class="card"><h4>ردیابی</h4><ul><li>گزارش کامل رویدادها با IP و جزئیات</li><li>کد پیگیری برای هر خطا</li><li>جلوگیری از ارتقای دسترسی</li></ul></div>
+      </div>
+    </section>
+
+    <section id="builders">
+      <div class="sec-head"><span class="n">۱۶</span><h2>راهنمای سازندگان داشبورد</h2></div>
+      <div class="prose">
+        <p>سازندگان دو راه دارند: ساخت در <strong>استودیو</strong>، یا ساخت با دستیار هوش مصنوعی خودشان و <strong>آپلود</strong>. برای راه دوم، «بسته هوش مصنوعی سازندگان» از صفحه «راهنمای ساخت داشبورد» دانلود می‌شود و همه چیزهایی را دارد که دستیار برای ساخت داشبورد مطابق استاندارد لازم دارد:</p>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>فایل</th><th>کاربرد</th></tr></thead>
+        <tbody>
+          <tr><td><code>AI-INSTRUCTIONS.md</code></td><td>یک فایل کامل برای دستیارهای گفت‌وگومحور؛ آپلود یا در ابتدای گفت‌وگو چسبانده می‌شود</td></tr>
+          <tr><td><code>AGENTS.md</code>، <code>.cursorrules</code>، <code>.github/copilot-instructions.md</code> و هم‌خانواده‌ها</td><td>دستورالعمل که ابزارهای برنامه‌نویسی رایج خودکار می‌خوانند</td></tr>
+          <tr><td><code>STANDARD-FA.md</code></td><td>استاندارد کامل به فارسی: راهنما، Manifest، SDK و چک‌لیست</td></tr>
+          <tr><td><code>manifest.schema.json</code></td><td>اسکیمای JSON برای بررسی خودکار Manifest</td></tr>
+          <tr><td><code>example/</code></td><td>داشبورد نمونه کامل</td></tr>
+          <tr><td><code>preview.mjs</code> و <code>vendor/</code></td><td>پیش‌نمایش محلی با داده نمونه؛ فقط Node.js لازم است</td></tr>
+        </tbody>
+      </table></div>
+      <h3>استاندارد در یک نگاه</h3>
+      <div class="grid2">
+        <div class="card"><h4>ساختار</h4><ul><li>یک فایل <code>index.html</code>، HTML5 و JavaScript ساده</li><li><code>&lt;html lang="fa" dir="rtl"&gt;</code> و فونت وزیرمتن</li><li>کتابخانه‌ها فقط از <code>/vendor/</code>؛ بدون CDN</li></ul></div>
+        <div class="card"><h4>داده</h4><ul><li>فقط <code>Prism.data('key')</code>؛ بدون fetch</li><li>Manifest با دیتاست‌ها، ستون‌ها و نمونه داده</li><li>کلیدها و ستون‌ها لاتین و snake_case</li></ul></div>
+        <div class="card"><h4>رفتار</h4><ul><li>بارگذاری دوباره با تغییر فیلتر، به‌روزرسانی و تم</li><li>اسکلت هنگام بارگذاری و پیام خطای فارسی</li><li>واکنش‌گرا از ۳۶۰ پیکسل</li></ul></div>
+        <div class="card"><h4>نمایش</h4><ul><li>اعداد و تاریخ‌ها با <code>Prism.format</code>، شمسی</li><li>حالت روشن و تیره</li><li>رنگ شاخص سازمان با <code>Prism.accent()</code></li></ul></div>
+      </div>
+      <pre><code>&lt;script src="/vendor/prism-sdk.js"&gt;&lt;/script&gt;
+&lt;script type="application/prism-manifest"&gt;
+{ "name": "فروش ماهانه",
+  "filters": [ { "key": "period", "type": "jalali_month", "label": "ماه", "default": "current" } ],
+  "datasets": [ { "key": "kpis", "columns": ["revenue", "orders"], "params": ["period"] } ] }
+&lt;/script&gt;
+&lt;script&gt;
+  Prism.ready().then(load);  Prism.onFilterChange(load);  Prism.onRefresh(load);
+  async function load() { const rows = await Prism.data('kpis'); /* … */ }
+&lt;/script&gt;</code></pre>
+    </section>
+
+    <section id="tech">
+      <div class="sec-head"><span class="n">۱۷</span><h2>فناوری‌های به‌کار رفته</h2></div>
+      <p class="prose">همه اجزا متن‌باز و بدون وابستگی به سرویس ابری‌اند و سامانه در شبکه داخلی و بدون اینترنت کار می‌کند.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>لایه</th><th>فناوری</th></tr></thead>
+        <tbody>
+          <tr><td>سرور</td><td>Node.js 22، Express 5، node-cron، Helmet، Multer</td></tr>
+          <tr><td>پایگاه داده سامانه</td><td>SQLite (پایگاه داخلی Node.js) برای تنظیمات و لاگ‌ها؛ «انبار داده سامانه» برای خروجی ETL</td></tr>
+          <tr><td>رابط کاربری</td><td>React 18، Vite 6، Tailwind CSS 4، React Router، کامپوننت‌های VibeFarsi، آیکون‌های Lucide</td></tr>
+          <tr><td>نمودار و قلم</td><td>Apache ECharts 5، قلم وزیرمتن</td></tr>
+          <tr><td>تقویم</td><td>jalaali-js و تقویم پارسی Intl</td></tr>
+          <tr><td>اتصال‌گرها</td><td>pg، mysql2، mssql (Tedious)، node-oracledb (حالت Thin)، MongoDB Driver، ClickHouse HTTP، ssh2</td></tr>
+          <tr><td>امنیت</td><td>bcrypt، JWT، AES-256-GCM، CSP و iframe ایزوله</td></tr>
+          <tr><td>فایل و بسته</td><td>fflate (ZIP)، ExcelJS، csv-parse</td></tr>
+          <tr><td>استقرار</td><td>Docker (چندمرحله‌ای، node:22-bookworm-slim)، Docker Compose، بررسی سلامت</td></tr>
+          <tr><td>کیفیت</td><td>آزمون‌های خودکار موتور داده و API با node:test، آزمون رابط با Playwright</td></tr>
+        </tbody>
+      </table></div>
+      <p class="muted">راهنمای نصب، الزامات سخت‌افزاری و شبکه، پشتیبان‌گیری و به‌روزرسانی در سند جداگانه «راهنمای نصب داده‌نما» آمده است.</p>
+    </section>
+
+    <section id="faq">
+      <div class="sec-head"><span class="n">۱۸</span><h2>پرسش‌های رایج</h2></div>
+      <details><summary>آیا داده‌های دیتاورهاوس در سامانه کپی می‌شود؟</summary><p>خیر. مسیر اصلی خواندن زنده است و فقط نتیجه کوئری‌ها برای مدت کوتاه کش می‌شود. کپی فقط وقتی انجام می‌شود که مدیر عمداً پایپ‌لاین ETL بسازد.</p></details>
+      <details><summary>اگر کاربری لینک داشبوردی را که اجازه ندارد داشته باشد چه می‌شود؟</summary><p>دسترسی در سرور بررسی می‌شود، نه در منو. بدون مجوز نه داشبورد باز می‌شود و نه داده‌ای می‌رسد.</p></details>
+      <details><summary>آیا برای استودیو حتماً هوش مصنوعی لازم است؟</summary><p>خیر. بدون آن، سازنده داخلی قالب پایه را از روی داده‌ها می‌سازد و کد قابل ویرایش است. با اتصال هوش مصنوعی، درخواست‌های متنی هم اجرا می‌شوند.</p></details>
+      <details><summary>آیا داده واقعی به سرویس هوش مصنوعی فرستاده می‌شود؟</summary><p>به‌طور پیش‌فرض خیر؛ فقط نام و نوع ستون‌ها. ارسال چند سطر نمونه با یک کلید در تنظیمات قابل فعال‌سازی است. با یک سرور هوش مصنوعی داخلی هیچ داده‌ای از سازمان خارج نمی‌شود.</p></details>
+      <details><summary>چند مدیر با سطح‌های مختلف می‌توان داشت؟</summary><p>هر تعداد. نقش‌های آماده مانند «مدیر عملیات» و «مدیر کاربران و دسترسی‌ها» دسترسی میانی می‌دهند و نقش‌های تازه هم ساخته می‌شوند. هیچ‌کس نمی‌تواند بیشتر از مجوزهای خودش به دیگری بدهد.</p></details>
+      <details><summary>اگر کاربر خطایی ببیند، چطور پیگیری می‌شود؟</summary><p>پیام خطا یک «کد پیگیری» دارد. پشتیبان آن را در «مانیتورینگ فنی ← خطاها و ردیابی» وارد می‌کند و درخواست، کوئری‌ها و خطای سرور مربوط را می‌بیند.</p></details>
+    </section>
+
+    <footer>داده‌نما · رصد هوشمند داده · سند معرفی و قابلیت‌ها، نسخه ۱٫۰</footer>
+  </main>
+</div>

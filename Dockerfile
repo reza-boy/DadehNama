@@ -28,6 +28,7 @@ COPY package.json ./
 COPY server ./server
 COPY sdk ./sdk
 COPY docs/builder ./docs/builder
+COPY docs/guide ./docs/guide
 COPY --from=web /app/web/dist ./web/dist
 USER node
 VOLUME ["/data"]
