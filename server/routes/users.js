@@ -4,6 +4,7 @@ import { badRequest, notFound, forbidden, parseJSON } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { randomToken } from '../lib/crypto.js';
 import { requirePerm, hashPassword, validatePassword } from '../auth/session.js';
+import { groupRef, groupIndex, descendants } from '../lib/groups.js';
 
 export const users = Router();
 
@@ -16,7 +17,7 @@ function serialize(u) {
     id: u.id, username: u.username, email: u.email, fullName: u.full_name, department: u.department,
     attributes: parseJSON(u.attributes, {}), status: u.status, mustChangePassword: !!u.must_change_password,
     locked: !!(u.locked_until && new Date(u.locked_until + 'Z') > new Date()),
-    lastLoginAt: u.last_login_at, createdAt: u.created_at, roles,
+    lastLoginAt: u.last_login_at, createdAt: u.created_at, roles, group: groupRef(u.group_id),
   };
 }
 
@@ -29,6 +30,15 @@ function cleanAttributes(a) {
     out[k] = v === null ? null : String(v).slice(0, 500);
   }
   return out;
+}
+
+/** Every user belongs to exactly one organisational group. */
+function cleanGroup(raw, { required }) {
+  if (raw === undefined && !required) return undefined;
+  const id = Number(raw);
+  if (!id) throw badRequest('گروه سازمانی کاربر را انتخاب کنید');
+  if (!one('SELECT id FROM groups WHERE id = ?', id)) throw badRequest('گروه سازمانی انتخاب‌شده وجود ندارد');
+  return id;
 }
 
 function setRoles(userId, roleIds) {
@@ -48,12 +58,13 @@ function assertAdminRemains(excludeUserId, nextRoleIds, nextStatus) {
 }
 
 users.get('/', requirePerm('users.view'), (req, res) => {
-  const { q, status, roleId } = req.query;
+  const { q, status, roleId, groupId } = req.query;
   let sql = 'SELECT DISTINCT u.* FROM users u LEFT JOIN user_roles ur ON ur.user_id = u.id WHERE 1=1';
   const p = [];
   if (q) { sql += ' AND (u.username LIKE ? OR u.email LIKE ? OR u.full_name LIKE ? OR u.department LIKE ?)'; p.push(...Array(4).fill(`%${q}%`)); }
   if (status) { sql += ' AND u.status = ?'; p.push(status); }
   if (roleId) { sql += ' AND ur.role_id = ?'; p.push(Number(roleId)); }
+  if (groupId) { const ids = [Number(groupId), ...descendants(Number(groupId), groupIndex())]; sql += ` AND u.group_id IN (${ids.map(() => '?').join(',')})`; p.push(...ids); }
   sql += ' ORDER BY u.created_at DESC';
   res.json({ users: all(sql, ...p).map(serialize) });
 });
@@ -72,13 +83,14 @@ users.post('/', requirePerm('users.manage'), async (req, res) => {
   if (!EMAIL_RE.test(email)) throw badRequest('ایمیل معتبر نیست');
   if (!String(b.fullName || '').trim()) throw badRequest('نام و نام خانوادگی الزامی است');
   if (one('SELECT id FROM users WHERE username = ? OR email = ?', username, email)) throw badRequest('این نام کاربری یا ایمیل قبلاً ثبت شده است');
+  const groupId = cleanGroup(b.groupId, { required: true });
   const generated = !b.password;
   const password = b.password || `Pr${randomToken(9)}9`;
   if (!generated) validatePassword(password);
   const hash = await hashPassword(password);
   const id = tx(() => {
-    const r = run('INSERT INTO users (username, email, full_name, department, attributes, password_hash, must_change_password) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      username, email, String(b.fullName).trim(), b.department ? String(b.department).trim() : null, JSON.stringify(cleanAttributes(b.attributes)), hash, b.mustChangePassword === false ? 0 : 1);
+    const r = run('INSERT INTO users (username, email, full_name, department, attributes, password_hash, must_change_password, group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      username, email, String(b.fullName).trim(), b.department ? String(b.department).trim() : null, JSON.stringify(cleanAttributes(b.attributes)), hash, b.mustChangePassword === false ? 0 : 1, groupId);
     setRoles(r.lastInsertRowid, b.roleIds);
     return Number(r.lastInsertRowid);
   });
@@ -98,7 +110,9 @@ users.patch('/:id', requirePerm('users.manage'), (req, res) => {
   if (u.id === req.user.id && status !== 'active') throw badRequest('نمی‌توانید حساب خودتان را غیرفعال کنید');
   const roleIds = b.roleIds !== undefined ? b.roleIds : all('SELECT role_id FROM user_roles WHERE user_id = ?', u.id).map((r) => r.role_id);
   assertAdminRemains(u.id, roleIds, status);
+  const groupId = cleanGroup(b.groupId, { required: false });
   tx(() => {
+    if (groupId !== undefined && groupId !== u.group_id) run('UPDATE users SET group_id = ? WHERE id = ?', groupId, u.id);
     run(`UPDATE users SET email = ?, full_name = ?, department = ?, attributes = ?, status = ?,
            token_version = token_version + ?, updated_at = datetime('now') WHERE id = ?`,
       email,

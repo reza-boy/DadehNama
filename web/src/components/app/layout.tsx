@@ -2,12 +2,13 @@ import * as React from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, LayoutGrid, Database, Table2, Workflow, Users, ShieldCheck, ScrollText, Settings, BookOpen,
-  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity, Sparkles,
+  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity, Sparkles, FolderTree,
 } from 'lucide-react';
 import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu } from '@/components/ui/dropdown-menu';
 import { BrandMark } from './brand';
+import { GroupMenu } from './group-menu';
 import { cn, fa } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { get, post } from '@/lib/api';
@@ -28,6 +29,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
   { title: 'مدیریت', items: [
     { to: '/admin/monitoring', label: 'مانیتورینگ و عیب‌یابی', icon: Activity, perms: ['monitoring.view'] },
     { to: '/admin/users', label: 'کاربران', icon: Users, perms: ['users.view'] },
+    { to: '/admin/groups', label: 'گروه‌ها و بخش‌ها', icon: FolderTree, perms: ['groups.manage'] },
     { to: '/admin/roles', label: 'نقش‌ها و مجوزها', icon: ShieldCheck, perms: ['roles.view'] },
     { to: '/admin/audit', label: 'گزارش رویدادها', icon: ScrollText, perms: ['audit.view'] },
     { to: '/admin/settings', label: 'تنظیمات سامانه', icon: Settings, perms: ['settings.manage'] },
@@ -60,12 +62,15 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
         const items = g.items.filter((i) => !i.perms || (i.any ? canAny(...i.perms) : can(...i.perms)));
         if (!items.length) return null;
         return (
-          <SidebarGroup key={gi} title={g.title}>
-            {items.map((i) => (
-              <SidebarItem key={i.to} href={i.to} icon={i.icon} label={i.label} active={isActive(i.to)}
-                onClick={(e) => { e.preventDefault(); nav(i.to); onNavigate?.(); }} />
-            ))}
-          </SidebarGroup>
+          <React.Fragment key={gi}>
+            <SidebarGroup title={g.title}>
+              {items.map((i) => (
+                <SidebarItem key={i.to} href={i.to} icon={i.icon} label={i.label} active={isActive(i.to) && !(i.to === '/dashboards' && loc.search.includes('group='))}
+                  onClick={(e) => { e.preventDefault(); nav(i.to); onNavigate?.(); }} />
+              ))}
+            </SidebarGroup>
+            {gi === 0 && can('dashboards.view') && <GroupMenu onNavigate={onNavigate} />}
+          </React.Fragment>
         );
       })}
     </>

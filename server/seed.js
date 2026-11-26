@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { ensureDefaultGroups } from './lib/groups.js';
 import { DatabaseSync } from 'node:sqlite';
 import { zipSync } from 'fflate';
 import { config } from './config.js';
@@ -139,6 +140,8 @@ export async function seed() {
     seedSampleDashboard(admin, ids);
     seedSamplePipeline(admin, connId);
   }
+  // Organisational groups: created once; existing users and org-wide dashboards are placed in them
+  ensureDefaultGroups();
 }
 
 async function refreshDatasetColumns(ids) {

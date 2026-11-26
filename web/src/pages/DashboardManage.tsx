@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Eye, Upload, Rocket, EyeOff, Trash2, CheckCircle2, AlertTriangle, CircleDashed, Play, History, RotateCcw, Globe2, Lock } from 'lucide-react';
+import { GroupSelect } from '@/components/app/group-select';
 import { useAuth } from '@/lib/auth';
 import { get, post, put, patch, del } from '@/lib/api';
 import { fa, faFileSize } from '@/lib/utils';
@@ -178,7 +179,7 @@ function SettingsTab({ d, onChanged }: { d: any; onChanged: (dash: any) => void 
   const { can, me } = useAuth();
   const { toast } = useToast();
   const nav = useNavigate();
-  const [f, setF] = React.useState({ title: d.title, description: d.description || '', category: d.category || '', tags: d.tags.join('، '), refreshInterval: String(d.refreshInterval || 0) });
+  const [f, setF] = React.useState({ title: d.title, description: d.description || '', category: d.category || '', tags: d.tags.join('، '), refreshInterval: String(d.refreshInterval || 0), groupId: d.group?.id ?? null as number | null });
   const [confirm, setConfirm] = React.useState(false);
   return (
     <div className="space-y-6">
@@ -189,6 +190,7 @@ function SettingsTab({ d, onChanged }: { d: any; onChanged: (dash: any) => void 
       }}>ذخیره</Button>}>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="عنوان" htmlFor="s-title"><Input id="s-title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
+          <Field label="گروه (بخش منو)" hint="داشبورد در این بخش منو نمایش داده می‌شود و کاربرانی که به آن بخش دسترسی دارند آن را می‌بینند."><GroupSelect value={f.groupId} onChange={(v) => setF({ ...f, groupId: v })} allowEmpty emptyLabel="بدون گروه" ariaLabel="گروه داشبورد" /></Field>
           <Field label="دسته" htmlFor="s-cat"><Input id="s-cat" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} /></Field>
           <Field label="توضیح" htmlFor="s-desc" className="md:col-span-2"><Textarea id="s-desc" rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
           <Field label="برچسب‌ها" htmlFor="s-tags" hint="با ویرگول جدا کنید"><Input id="s-tags" value={f.tags} onChange={(e) => setF({ ...f, tags: e.target.value })} /></Field>

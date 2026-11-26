@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { UserPlus, MoreHorizontal, Pencil, KeyRound, LockOpen, UserX, UserCheck, Trash2, Copy, Lock } from 'lucide-react';
+import { GroupSelect } from '@/components/app/group-select';
 import { useAuth } from '@/lib/auth';
 import { get, post, patch, del } from '@/lib/api';
 import { relTime } from '@/lib/format';
@@ -16,22 +17,22 @@ import { DataTable, type Column } from '@/components/ui/data-table';
 import { useToast } from '@/components/ui/toast';
 import { PageHeader, useAsync, ErrorBox, KeyValueEditor } from '@/components/app/common';
 
-type User = { id: number; username: string; email: string; fullName: string; department: string | null; attributes: Record<string, string>; status: 'active' | 'disabled'; locked: boolean; mustChangePassword: boolean; lastLoginAt: string | null; roles: { id: number; name: string }[] };
+type User = { id: number; username: string; email: string; fullName: string; department: string | null; attributes: Record<string, string>; status: 'active' | 'disabled'; locked: boolean; mustChangePassword: boolean; lastLoginAt: string | null; roles: { id: number; name: string }[]; group: { id: number; name: string; path: string[] } | null };
 
 function UserDialog({ open, onOpenChange, editing, roles, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; editing: User | null; roles: { id: number; name: string }[]; onSaved: (r: any) => void }) {
-  const blank = { username: '', email: '', fullName: '', department: '', password: '', roleIds: [] as string[], attributes: {} as Record<string, string>, generate: true };
+  const blank = { username: '', email: '', fullName: '', department: '', groupId: null as number | null, password: '', roleIds: [] as string[], attributes: {} as Record<string, string>, generate: true };
   const [f, setF] = React.useState(blank);
   const [error, setError] = React.useState<any>(null);
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => {
     if (!open) return;
     setError(null);
-    setF(editing ? { ...blank, username: editing.username, email: editing.email, fullName: editing.fullName, department: editing.department || '', roleIds: editing.roles.map((r) => String(r.id)), attributes: editing.attributes, generate: false } : blank);
+    setF(editing ? { ...blank, username: editing.username, email: editing.email, fullName: editing.fullName, department: editing.department || '', groupId: editing.group?.id ?? null, roleIds: editing.roles.map((r) => String(r.id)), attributes: editing.attributes, generate: false } : blank);
   }, [open, editing]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async () => {
     setBusy(true); setError(null);
     try {
-      const body = { email: f.email, fullName: f.fullName, department: f.department, roleIds: f.roleIds.map(Number), attributes: Object.fromEntries(Object.entries(f.attributes).filter(([k]) => k.trim())) };
+      const body = { email: f.email, fullName: f.fullName, department: f.department, groupId: f.groupId, roleIds: f.roleIds.map(Number), attributes: Object.fromEntries(Object.entries(f.attributes).filter(([k]) => k.trim())) };
       onSaved(editing ? await patch(`/users/${editing.id}`, body) : await post('/users', { ...body, username: f.username, password: f.generate ? undefined : f.password }));
     } catch (e) { setError(e); } finally { setBusy(false); }
   };
@@ -43,7 +44,8 @@ function UserDialog({ open, onOpenChange, editing, roles, onSaved }: { open: boo
         <ErrorBox error={error} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="نام و نام خانوادگی" htmlFor="u-fn"><Input id="u-fn" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></Field>
-          <Field label="واحد سازمانی" htmlFor="u-dep"><Input id="u-dep" value={f.department} placeholder="مثلاً مالی" onChange={(e) => setF({ ...f, department: e.target.value })} /></Field>
+          <Field label="گروه سازمانی" hint="واحدی که کاربر در آن کار می‌کند؛ داشبوردهای منو بر همین اساس نمایش داده می‌شوند."><GroupSelect value={f.groupId} onChange={(groupId) => setF({ ...f, groupId })} ariaLabel="گروه سازمانی" /></Field>
+          <Field label="سمت (اختیاری)" htmlFor="u-dep"><Input id="u-dep" value={f.department} placeholder="مثلاً کارشناس ارشد حسابداری" onChange={(e) => setF({ ...f, department: e.target.value })} /></Field>
           <Field label="نام کاربری" htmlFor="u-un" hint="حروف لاتین، عدد، نقطه، خط تیره"><Input id="u-un" dir="ltr" autoComplete="off" disabled={!!editing} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></Field>
           <Field label="ایمیل" htmlFor="u-em"><Input id="u-em" dir="ltr" type="email" autoComplete="off" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
         </div>
@@ -80,7 +82,7 @@ export default function UsersPage() {
   const act = async (fn: () => Promise<any>, msg: string) => {
     try { await fn(); toast({ title: msg, variant: 'success' }); users.reload(); } catch (e: any) { toast({ title: 'انجام نشد', description: e.message, variant: 'error' }); }
   };
-  const rows = (users.data?.users || []).map((u) => ({ ...u, roleNames: u.roles.map((r) => r.name).join('، ') }));
+  const rows = (users.data?.users || []).map((u) => ({ ...u, roleNames: u.roles.map((r) => r.name).join('، '), groupName: u.group?.path.join(' › ') || '' }));
   const columns: Column<any>[] = [
     { key: 'fullName', header: 'کاربر', sortable: true, cell: (u) => (
       <div className="flex items-center gap-3">
@@ -91,7 +93,7 @@ export default function UsersPage() {
         </div>
       </div>
     ) },
-    { key: 'department', header: 'واحد', sortable: true, cell: (u) => u.department || '—' },
+    { key: 'groupName', header: 'گروه سازمانی', sortable: true, cell: (u) => u.group ? <span title={u.group.path.join(' › ')}>{u.group.path.join(' › ')}</span> : <span className="text-warning">بدون گروه</span> },
     { key: 'roleNames', header: 'نقش‌ها', cell: (u) => (u.roles.length ? <div className="flex flex-wrap gap-x-3">{u.roles.map((r: any) => <Badge key={r.id} variant="brand">{r.name}</Badge>)}</div> : <span className="text-xs text-muted-foreground">بدون نقش</span>) },
     { key: 'status', header: 'وضعیت', sortable: true, cell: (u) => (
       <div className="flex flex-wrap gap-x-3">
@@ -124,7 +126,7 @@ export default function UsersPage() {
         actions={manage && <Button onClick={() => setDialog({ open: true, editing: null })}><UserPlus className="size-4" />کاربر جدید</Button>} />
       <ErrorBox error={users.error} className="mb-4" />
       <DataTable rows={rows} columns={columns} rowKey={(r) => String(r.id)} loading={users.loading && !users.data} pageSize={12}
-        searchKeys={['fullName', 'username', 'email', 'department', 'roleNames']} searchPlaceholder="جست‌وجوی نام، ایمیل یا واحد"
+        searchKeys={['fullName', 'username', 'email', 'department', 'roleNames', 'groupName']} searchPlaceholder="جست‌وجوی نام، ایمیل یا گروه"
         toolbar={<div className="flex gap-2">
           <div className="w-40"><Select aria-label="وضعیت" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'همه وضعیت‌ها' }, { value: 'active', label: 'فعال' }, { value: 'disabled', label: 'غیرفعال' }]} /></div>
           <div className="w-44"><Select aria-label="نقش" value={roleId} onChange={(e) => setRoleId(e.target.value)} options={[{ value: '', label: 'همه نقش‌ها' }, ...roleList.map((r) => ({ value: String(r.id), label: r.name }))]} /></div>

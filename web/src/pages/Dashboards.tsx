@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Upload, Star, LayoutGrid, Eye, Settings2, Search, FileArchive, AlertTriangle, Link2 } from 'lucide-react';
+import { Upload, Star, LayoutGrid, Eye, Settings2, Search, FileArchive, AlertTriangle, Link2, Folder, ChevronLeft } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { get, post, upload } from '@/lib/api';
 import { cn, fa, faFileSize } from '@/lib/utils';
@@ -15,9 +15,10 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { useToast } from '@/components/ui/toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader, useAsync, ErrorBox } from '@/components/app/common';
+import { GroupSelect, useGroupOptions } from '@/components/app/group-select';
 
 export type Dash = {
-  id: number; title: string; description: string | null; category: string | null; tags: string[]; status: 'draft' | 'published';
+  id: number; title: string; description: string | null; category: string | null; tags: string[]; status: 'draft' | 'published'; group?: { id: number; name: string; path: string[] } | null;
   visibility: 'private' | 'organization'; currentVersion: number; viewCount: number; updatedAt: string; owner: { fullName: string } | null;
   access: 'view' | 'edit'; favorite: boolean; datasetCount: number; boundCount: number; hasThumbnail: boolean;
 };
@@ -35,11 +36,13 @@ function Thumb({ d }: { d: Dash }) {
 
 export function UploadDialog({ open, onOpenChange, dashboardId, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; dashboardId?: number; onDone: (r: any) => void }) {
   const [file, setFile] = React.useState<File | null>(null);
+  const { me } = useAuth();
   const [meta, setMeta] = React.useState({ title: '', category: '', notes: '' });
+  const [groupId, setGroupId] = React.useState<number | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<any>(null);
   const [drag, setDrag] = React.useState(false);
-  React.useEffect(() => { if (open) { setFile(null); setError(null); setMeta({ title: '', category: '', notes: '' }); } }, [open]);
+  React.useEffect(() => { if (open) { setFile(null); setError(null); setMeta({ title: '', category: '', notes: '' }); setGroupId(me?.group?.id ?? null); } }, [open, me]);
   const submit = async () => {
     if (!file) return;
     const fd = new FormData();
@@ -47,6 +50,7 @@ export function UploadDialog({ open, onOpenChange, dashboardId, onDone }: { open
     if (meta.title) fd.append('title', meta.title);
     if (meta.category) fd.append('category', meta.category);
     if (meta.notes) fd.append('notes', meta.notes);
+    if (!dashboardId && groupId) fd.append('groupId', String(groupId));
     setBusy(true);
     setError(null);
     try {
@@ -79,6 +83,7 @@ export function UploadDialog({ open, onOpenChange, dashboardId, onDone }: { open
         {!dashboardId && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="عنوان" htmlFor="u-title" hint="خالی بماند، از Manifest خوانده می‌شود"><Input id="u-title" value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></Field>
+            {!dashboardId && <Field label="گروه (بخش)" hint="داشبورد در این بخش منو نمایش داده می‌شود"><GroupSelect value={groupId} onChange={setGroupId} ariaLabel="گروه داشبورد" /></Field>}
             <Field label="دسته" htmlFor="u-cat"><Input id="u-cat" value={meta.category} placeholder="مثلاً فروش" onChange={(e) => setMeta({ ...meta, category: e.target.value })} /></Field>
           </div>
         )}
@@ -93,7 +98,10 @@ export default function DashboardsPage() {
   const nav = useNavigate();
   const { toast } = useToast();
   const [params, setParams] = useSearchParams();
-  const { data, loading, error, reload, setData } = useAsync((s) => get<{ dashboards: Dash[]; categories: string[] }>('/dashboards', s), []);
+  const groupParam = params.get('group');
+  const { data, loading, error, reload, setData } = useAsync((s) => get<{ dashboards: Dash[]; categories: string[] }>(`/dashboards${groupParam ? `?group=${groupParam}` : ''}`, s), [groupParam]);
+  const groups = useGroupOptions();
+  const section = groups.find((g) => String(g.id) === groupParam);
   const [tab, setTab] = React.useState('all');
   const [q, setQ] = React.useState('');
   const [cat, setCat] = React.useState('');
@@ -111,7 +119,8 @@ export default function DashboardsPage() {
 
   return (
     <>
-      <PageHeader title="داشبوردها" description="داشبوردهایی که به آن‌ها دسترسی دارید. داشبوردهای ساخته‌شده با هوش مصنوعی را آپلود کنید و به داده‌های سازمان وصل کنید."
+      {section && <nav aria-label="مسیر بخش" className="mb-2 flex flex-wrap items-center gap-1 text-xs text-muted-foreground"><Link to="/dashboards" className="hover:text-foreground">همه داشبوردها</Link>{section.path.map((p, i) => <span key={i} className="flex items-center gap-1"><ChevronLeft className="size-3" />{p}</span>)}</nav>}
+      <PageHeader title={section ? section.name : 'داشبوردها'} description={section ? `داشبوردهای این بخش${section.depth < 3 ? ' و زیربخش‌های آن' : ''} که به آن‌ها دسترسی دارید.` : 'داشبوردهایی که به آن‌ها دسترسی دارید. داشبوردهای ساخته‌شده با هوش مصنوعی را آپلود کنید و به داده‌های سازمان وصل کنید.'}
         actions={can('dashboards.upload') && <Button onClick={() => setParams({ upload: '1' })}><Upload className="size-4" />آپلود داشبورد</Button>} />
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Tabs defaultValue="all" value={tab} onValueChange={setTab}>
@@ -147,6 +156,7 @@ export default function DashboardsPage() {
                 {d.description && <p className="line-clamp-2 text-sm text-muted-foreground">{d.description}</p>}
                 <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-xs text-muted-foreground">
                   <Badge variant={d.status === 'published' ? 'success' : 'warning'}>{d.status === 'published' ? 'منتشرشده' : 'پیش‌نویس'}</Badge>
+                  {d.group && !section && <span className="flex items-center gap-1"><Folder className="size-3.5" />{d.group.name}</span>}
                   {d.category && <span>{d.category}</span>}
                   <span>نسخه {fa(d.currentVersion || 0)}</span>
                   <span className="flex items-center gap-1"><Eye className="size-3.5" />{fa(d.viewCount)}</span>

@@ -16,6 +16,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useToast } from '@/components/ui/toast';
 import { useAsync, ErrorBox, LoadingBlock, CodeArea } from '@/components/app/common';
 import { studioState, AiBadge } from './Studio';
+import { GroupSelect } from '@/components/app/group-select';
 
 const KIND: Record<string, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
   generate: { label: 'ساخت با هوش مصنوعی', icon: Sparkles },
@@ -54,7 +55,7 @@ export default function StudioEditPage() {
   const [previewVersion, setPreviewVersion] = React.useState<number | null>(null);
   const [frameKey, setFrameKey] = React.useState(0);
   const [dialog, setDialog] = React.useState<null | 'submit' | 'approve' | 'reject'>(null);
-  const [form, setForm] = React.useState({ message: '', visibility: 'organization' });
+  const [form, setForm] = React.useState({ message: '', visibility: 'organization', groupId: null as number | null });
 
   React.useEffect(() => {
     if (!data) return;
@@ -90,7 +91,7 @@ export default function StudioEditPage() {
   const restore = (v: number) => act('restore', () => post(`/studio/projects/${id}/restore`, { version: v }), `نسخه ${fa(v)} بازگردانده شد`);
   const submit = () => act('submit', () => post(`/studio/projects/${id}/submit`, form), 'برای تایید ارسال شد').then(() => setDialog(null));
   const withdraw = () => act('withdraw', () => post(`/studio/projects/${id}/withdraw`), 'درخواست لغو شد');
-  const approve = () => act('approve', () => post(`/studio/projects/${id}/approve`, { note: form.message }), 'داشبورد منتشر شد').then(() => setDialog(null));
+  const approve = () => act('approve', () => post(`/studio/projects/${id}/approve`, { note: form.message, groupId: form.groupId }), 'داشبورد منتشر شد').then(() => setDialog(null));
   const reject = () => act('reject', () => post(`/studio/projects/${id}/reject`, { note: form.message }), 'برای اصلاح برگردانده شد').then(() => setDialog(null));
 
   const unchangedSincePublish = d.status === 'published' && d.publishedVersion === d.currentVersion;
@@ -108,11 +109,11 @@ export default function StudioEditPage() {
         </div>
         <AiBadge ai={data.ai} />
         <Button variant="outline" size="sm" asChild><a href={`/d/${id}?version=${shownVersion}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5"><ExternalLink className="size-4" />تمام‌صفحه</a></Button>
-        {isEditor && d.reviewState !== 'pending' && <Button size="sm" onClick={() => { setForm({ message: '', visibility: d.visibility === 'private' ? 'organization' : d.visibility }); setDialog('submit'); }} disabled={unchangedSincePublish}><Send className="size-4" />ارسال برای انتشار</Button>}
+        {isEditor && d.reviewState !== 'pending' && <Button size="sm" onClick={() => { setForm({ message: '', visibility: d.visibility, groupId: d.group?.id ?? null }); setDialog('submit'); }} disabled={unchangedSincePublish}><Send className="size-4" />ارسال برای انتشار</Button>}
         {isEditor && d.reviewState === 'pending' && !isReviewer && <Button size="sm" variant="outline" onClick={withdraw} disabled={!!busy}><Undo2 className="size-4" />لغو درخواست</Button>}
         {isReviewer && <>
           <Button size="sm" variant="outline" onClick={() => { setForm({ ...form, message: '' }); setDialog('reject'); }}><XCircle className="size-4" />نیاز به اصلاح</Button>
-          <Button size="sm" onClick={() => { setForm({ ...form, message: '' }); setDialog('approve'); }}><CheckCircle2 className="size-4" />تایید و انتشار</Button>
+          <Button size="sm" onClick={() => { setForm({ ...form, message: '', groupId: d.group?.id ?? null }); setDialog('approve'); }}><CheckCircle2 className="size-4" />تایید و انتشار</Button>
         </>}
       </div>
 
@@ -231,14 +232,18 @@ export default function StudioEditPage() {
       <Dialog open={dialog === 'submit'} onOpenChange={(o) => !o && setDialog(null)} title="ارسال برای انتشار" description="مدیر سامانه داشبورد را بررسی می‌کند؛ پس از تایید برای کاربران منتشر می‌شود."
         footer={<><Button variant="ghost" onClick={() => setDialog(null)}>انصراف</Button><Button onClick={submit} disabled={!!busy}><Send className="size-4" />ارسال</Button></>}>
         <div className="space-y-4">
+          <Field label="بخش منو" hint="داشبورد در این بخش نمایش داده می‌شود."><GroupSelect value={form.groupId} onChange={(groupId) => setForm({ ...form, groupId })} ariaLabel="بخش منو" /></Field>
           <Field label="چه کسانی ببینند؟"><Select aria-label="دامنه انتشار" value={form.visibility} onChange={(e) => setForm({ ...form, visibility: e.target.value })}
-            options={[{ value: 'organization', label: 'همه کاربران سازمان' }, { value: 'private', label: 'فقط افرادی که با آن‌ها به اشتراک می‌گذارم' }]} /></Field>
+            options={[{ value: 'private', label: 'کاربرانی که به این بخش دسترسی دارند' }, { value: 'organization', label: 'همه کاربران سازمان' }]} /></Field>
           <Field label="توضیح برای بررسی‌کننده (اختیاری)" htmlFor="sub-m"><Textarea id="sub-m" rows={3} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} /></Field>
         </div>
       </Dialog>
       <Dialog open={dialog === 'approve'} onOpenChange={(o) => !o && setDialog(null)} title="تایید و انتشار" description={`نسخه ${fa(d.currentVersion)} برای ${d.visibility === 'organization' ? 'همه کاربران سازمان' : 'افراد مشخص‌شده'} منتشر می‌شود.`}
         footer={<><Button variant="ghost" onClick={() => setDialog(null)}>انصراف</Button><Button onClick={approve} disabled={!!busy}><CheckCircle2 className="size-4" />تایید و انتشار</Button></>}>
-        <Field label="پیام برای سازنده (اختیاری)" htmlFor="ap-m"><Textarea id="ap-m" rows={3} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} /></Field>
+        <div className="space-y-4">
+          <Field label="بخش منو"><GroupSelect value={form.groupId} onChange={(groupId) => setForm({ ...form, groupId })} ariaLabel="بخش منو برای انتشار" /></Field>
+          <Field label="پیام برای سازنده (اختیاری)" htmlFor="ap-m"><Textarea id="ap-m" rows={3} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} /></Field>
+        </div>
       </Dialog>
       <Dialog open={dialog === 'reject'} onOpenChange={(o) => !o && setDialog(null)} title="برگرداندن برای اصلاح" description="سازنده پیام شما را می‌بیند و پس از اصلاح دوباره می‌فرستد."
         footer={<><Button variant="ghost" onClick={() => setDialog(null)}>انصراف</Button><Button variant="destructive" onClick={reject} disabled={!!busy || !form.message.trim()}><XCircle className="size-4" />برگرداندن</Button></>}>

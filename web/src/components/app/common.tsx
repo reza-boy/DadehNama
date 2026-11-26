@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { AlertCircle, Plus, Trash2, Users, Shield, Globe } from 'lucide-react';
+import { AlertCircle, Plus, Trash2, Users, Shield, Globe, FolderTree } from 'lucide-react';
 import { cn, fa } from '@/lib/utils';
 import { get } from '@/lib/api';
 import { cellText } from '@/lib/format';
@@ -106,8 +106,8 @@ export function ResultTable({ result, maxRows = 200 }: { result: { columns: { na
   );
 }
 
-export type AccessEntry = { principal_type: 'user' | 'role'; principal_id: number; level: 'view' | 'edit' };
-type Principals = { users: { id: number; fullName: string; username: string }[]; roles: { id: number; name: string }[] };
+export type AccessEntry = { principal_type: 'user' | 'role' | 'group'; principal_id: number; level: 'view' | 'edit' };
+type Principals = { users: { id: number; fullName: string; username: string }[]; roles: { id: number; name: string }[]; groups: { id: number; name: string; path: string[] }[] };
 
 let principalsCache: Promise<Principals> | null = null;
 export const loadPrincipals = () => (principalsCache ??= get<Principals>('/system/principals').catch((e) => { principalsCache = null; throw e; }));
@@ -116,21 +116,24 @@ export const loadPrincipals = () => (principalsCache ??= get<Principals>('/syste
 export function AccessEditor({ value, onChange, levels = true, emptyHint }: { value: AccessEntry[]; onChange: (v: AccessEntry[]) => void; levels?: boolean; emptyHint: React.ReactNode }) {
   const [p, setP] = React.useState<Principals | null>(null);
   const [pick, setPick] = React.useState('');
-  React.useEffect(() => { loadPrincipals().then(setP).catch(() => setP({ users: [], roles: [] })); }, []);
+  React.useEffect(() => { loadPrincipals().then(setP).catch(() => setP({ users: [], roles: [], groups: [] })); }, []);
   const name = (e: AccessEntry) => e.principal_type === 'role'
     ? p?.roles.find((r) => r.id === e.principal_id)?.name
-    : p?.users.find((u) => u.id === e.principal_id)?.fullName;
+    : e.principal_type === 'group'
+      ? (() => { const g = p?.groups?.find((x) => x.id === e.principal_id); return g ? `${g.path.join(' › ')} (و زیرگروه‌ها)` : undefined; })()
+      : p?.users.find((u) => u.id === e.principal_id)?.fullName;
   const options = [
+    ...(p?.groups || []).filter((g) => !value.some((v) => v.principal_type === 'group' && v.principal_id === g.id)).map((g) => ({ value: `group:${g.id}`, label: `گروه: ${g.path.join(' › ')}` })),
     ...(p?.roles || []).filter((r) => !value.some((v) => v.principal_type === 'role' && v.principal_id === r.id)).map((r) => ({ value: `role:${r.id}`, label: `نقش: ${r.name}` })),
     ...(p?.users || []).filter((u) => !value.some((v) => v.principal_type === 'user' && v.principal_id === u.id)).map((u) => ({ value: `user:${u.id}`, label: `کاربر: ${u.fullName} (${u.username})` })),
   ];
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
-        <div className="flex-1"><Select value={pick} onChange={(e) => setPick(e.target.value)} options={options} placeholder="افزودن کاربر یا نقش…" aria-label="افزودن کاربر یا نقش" /></div>
+        <div className="flex-1"><Select value={pick} onChange={(e) => setPick(e.target.value)} options={options} placeholder="افزودن گروه، نقش یا کاربر…" aria-label="افزودن گروه، نقش یا کاربر" /></div>
         <Button variant="secondary" disabled={!pick} onClick={() => {
           const [t, id] = pick.split(':');
-          onChange([...value, { principal_type: t as 'user' | 'role', principal_id: Number(id), level: 'view' }]);
+          onChange([...value, { principal_type: t as AccessEntry['principal_type'], principal_id: Number(id), level: 'view' }]);
           setPick('');
         }}><Plus className="size-4" />افزودن</Button>
       </div>
@@ -140,7 +143,7 @@ export function AccessEditor({ value, onChange, levels = true, emptyHint }: { va
         <ul className="divide-y divide-border rounded-control border border-border">
           {value.map((e, i) => (
             <li key={`${e.principal_type}${e.principal_id}`} className="flex items-center gap-3 px-3 py-2">
-              {e.principal_type === 'role' ? <Shield className="size-4 text-muted-foreground" /> : <Users className="size-4 text-muted-foreground" />}
+              {e.principal_type === 'role' ? <Shield className="size-4 text-muted-foreground" /> : e.principal_type === 'group' ? <FolderTree className="size-4 text-muted-foreground" /> : <Users className="size-4 text-muted-foreground" />}
               <span className="flex-1 truncate text-sm">{name(e) || '…'}</span>
               {levels && (
                 <div className="w-36">

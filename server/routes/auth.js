@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { publicBranding, logoFile } from '../lib/branding.js';
+import { groupRef } from '../lib/groups.js';
 import { one, run, getSettings } from '../store.js';
 import { HttpError, badRequest } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
@@ -23,7 +24,7 @@ export function serializeMe(ctx) {
   return {
     id: ctx.id, username: ctx.username, email: ctx.email, fullName: ctx.fullName, department: ctx.department,
     mustChangePassword: ctx.mustChangePassword, locale: ctx.locale, theme: ctx.theme,
-    roles: ctx.roles, permissions: [...ctx.permissions],
+    roles: ctx.roles, permissions: [...ctx.permissions], group: groupRef(ctx.groupId),
   };
 }
 

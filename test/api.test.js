@@ -49,7 +49,9 @@ async function makeUser(username, roleName, extra = {}) {
   const a = await adminClient();
   const roles = (await a.get('/api/roles')).body.roles;
   const role = roles.find((r) => r.name === roleName);
-  const r = await a.post('/api/users', { username, email: `${username}@t.ir`, fullName: username, password: 'Passw0rd!x', mustChangePassword: false, roleIds: role ? [role.id] : [], ...extra });
+  const groupId = (await a.get('/api/groups/options')).body.groups.find((g) => g.name === (extra.groupName || 'واحد فروش')).id;
+  delete extra.groupName;
+  const r = await a.post('/api/users', { username, email: `${username}@t.ir`, fullName: username, password: 'Passw0rd!x', mustChangePassword: false, roleIds: role ? [role.id] : [], groupId, ...extra });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const c = client();
   assert.equal((await c.post('/api/auth/login', { login: username, password: 'Passw0rd!x' })).status, 200);
@@ -392,4 +394,51 @@ test('studio: OpenAI-compatible provider is called with schema only (no rows unl
   assert.equal(r.body.history[0].provider, 'openai_compatible');
   fake.close();
   await a.patch('/api/system/settings', { aiProvider: 'template', aiApiKey: '' });
+});
+
+test('groups: three-level tree, required on users, inherited section visibility, menu, move and delete', async () => {
+  const a = await adminClient();
+  const opts = (await a.get('/api/groups/options')).body.groups;
+  const g = (n) => opts.find((x) => x.name === n).id;
+  // users must belong to a group
+  assert.equal((await a.post('/api/users', { username: 'nogroup', email: 'ng@t.ir', fullName: 'x', password: 'Passw0rd!x' })).status, 400);
+  // depth limit: مالی › حسابداری › حقوق ok, a fourth level is refused
+  const payroll = (await a.post('/api/groups', { name: 'حقوق و دستمزد', parentId: g('حسابداری') })).body.group.id;
+  assert.equal((await a.post('/api/groups', { name: 'سطح چهار', parentId: payroll })).status, 400);
+  // cannot move a group under its own descendant; moving «واحد مالی» (3 levels) under another root would make 4
+  assert.equal((await a.patch(`/api/groups/${g('واحد مالی')}`, { parentId: payroll })).status, 400);
+  assert.equal((await a.patch(`/api/groups/${g('واحد مالی')}`, { parentId: g('واحد فروش') })).status, 400);
+
+  // a finance dashboard filed in حسابداری, published privately
+  const fd = new FormData();
+  fd.append('file', new Blob([`<!doctype html><html lang="fa" dir="rtl"><head><script src="/vendor/prism-sdk.js"></script></head><body>مالی</body></html>`], { type: 'text/html' }), 'fin.html');
+  fd.append('groupId', String(g('حسابداری')));
+  const up = await (await fetch(base + '/api/dashboards', { method: 'POST', headers: { cookie: a.cookie(), 'X-Prism-CSRF': '1' }, body: fd })).json();
+  const dashId = up.dashboard.id;
+  assert.equal(up.dashboard.group.name, 'حسابداری');
+  await a.post(`/api/dashboards/${dashId}/publish`);
+
+  const { c: acct } = await makeUser('acct_user', 'بیننده', { groupName: 'حقوق و دستمزد' }); // sub-group of حسابداری
+  const { c: sales } = await makeUser('sales_user', 'بیننده', { groupName: 'واحد فروش' });
+  assert.equal((await acct.get(`/api/dashboards/${dashId}/view`)).status, 200, 'members of sub-groups see their parent section');
+  assert.equal((await sales.get(`/api/dashboards/${dashId}/view`)).status, 403);
+  const acctMenu = (await acct.get('/api/groups/menu')).body.groups;
+  assert.ok(JSON.stringify(acctMenu).includes('حسابداری'));
+  assert.ok(!JSON.stringify((await sales.get('/api/groups/menu')).body.groups).includes('حسابداری'));
+  assert.equal((await acct.get('/api/auth/me')).body.user.group.path.join(' › '), 'واحد مالی › حسابداری › حقوق و دستمزد');
+
+  // grant the sales unit view on «واحد مالی»: inherited by حسابداری
+  await a.put(`/api/groups/${g('واحد مالی')}/access`, { entries: [{ principal_type: 'group', principal_id: g('واحد مالی') }, { principal_type: 'group', principal_id: g('واحد فروش') }] });
+  assert.equal((await sales.get(`/api/dashboards/${dashId}/view`)).status, 200);
+  assert.ok((await sales.get(`/api/dashboards?group=${g('واحد مالی')}`)).body.dashboards.some((d) => d.id === dashId));
+
+  // move the dashboard to the public section; rename; delete with move
+  await a.post('/api/groups/move-dashboards', { dashboardIds: [dashId], groupId: g('داشبوردهای عمومی') });
+  assert.equal((await a.get(`/api/dashboards/${dashId}`)).body.dashboard.group.name, 'داشبوردهای عمومی');
+  await a.patch(`/api/groups/${payroll}`, { name: 'حقوق' });
+  assert.equal((await a.del(`/api/groups/${payroll}`)).status, 400); // has a member
+  assert.equal((await a.del(`/api/groups/${payroll}?moveTo=${g('حسابداری')}`)).status, 200);
+  assert.equal((await acct.get('/api/auth/me')).body.user.group.name, 'حسابداری');
+  // non-managers cannot administer groups
+  assert.equal((await sales.get('/api/groups')).status, 403);
 });

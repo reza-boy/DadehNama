@@ -8,6 +8,7 @@ import { one, all, run, tx } from '../store.js';
 import { badRequest, forbidden, notFound, parseJSON } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { requirePerm, can } from '../auth/session.js';
+import { groupIndex, ancestry, canViewGroup, groupRef, descendants } from '../lib/groups.js';
 import { accessEntries, setAccessEntries } from '../auth/access.js';
 import { loadDataset, executeDataset } from '../datasets/service.js';
 import { processUpload, writeBundle, versionDir } from '../hosting/upload.js';
@@ -27,14 +28,18 @@ export function dashboardAccess(user, d) {
   if (!can(user, 'dashboards.view')) return null;
   if (can(user, 'dashboards.admin') || d.owner_id === user.id) return 'edit';
   let level = null;
+  const chain = user.groupId ? new Set(ancestry(user.groupId, groupIndex())) : new Set();
   for (const e of accessEntries('dashboard', d.id)) {
-    const match = (e.principal_type === 'user' && e.principal_id === user.id) || (e.principal_type === 'role' && user.roleIds.includes(e.principal_id));
+    const match = (e.principal_type === 'user' && e.principal_id === user.id) || (e.principal_type === 'role' && user.roleIds.includes(e.principal_id))
+      || (e.principal_type === 'group' && chain.has(e.principal_id));
     if (match && (e.level === 'edit' || !level)) level = e.level;
   }
   if (level === 'edit') return 'edit';
   if (d.review_state === 'pending' && can(user, 'dashboards.approve')) return 'review';
   if (d.status !== 'published') return null;
   if (level === 'view' || d.visibility === 'organization') return 'view';
+  // filed in a group the user may see (rules inherit down the group tree)
+  if (d.group_id && canViewGroup(user, d.group_id)) return 'view';
   return null;
 }
 
@@ -90,7 +95,7 @@ export function serialize(d, user, { detail = false } = {}) {
     status: d.status, visibility: d.visibility, currentVersion: d.current_version, refreshInterval: d.refresh_interval,
     viewCount: d.view_count, publishedAt: d.published_at, createdAt: d.created_at, updatedAt: d.updated_at,
     owner, access, hasThumbnail: !!v?.has_thumbnail,
-    origin: d.origin, reviewState: d.review_state, reviewNote: d.review_note, publishedVersion: d.published_version, submittedAt: d.submitted_at,
+    group: groupRef(d.group_id), origin: d.origin, reviewState: d.review_state, reviewNote: d.review_note, publishedVersion: d.published_version, submittedAt: d.submitted_at,
     favorite: !!one('SELECT 1 x FROM favorites WHERE user_id = ? AND dashboard_id = ?', user.id, d.id),
     datasetCount: manifest.datasets.length,
     boundCount: Object.keys(bindingMap(d.id)).filter((k) => manifest.datasets.some((s) => s.key === k)).length,
@@ -132,7 +137,14 @@ function cleanTags(t) {
 
 // ---------------------------------------------------------------- list / create
 dashboards.get('/', requirePerm('dashboards.view'), (req, res) => {
-  const list = all('SELECT * FROM dashboards ORDER BY updated_at DESC').filter((d) => dashboardAccess(req.user, d));
+  let list = all('SELECT * FROM dashboards ORDER BY updated_at DESC').filter((d) => dashboardAccess(req.user, d));
+  // ?group=<id>: that section and its sub-sections; ?group=none: not filed anywhere
+  if (req.query.group === 'none') list = list.filter((d) => !d.group_id);
+  else if (req.query.group) {
+    const gid = Number(req.query.group);
+    const ids = new Set([gid, ...descendants(gid)]);
+    list = list.filter((d) => ids.has(d.group_id));
+  }
   res.json({ dashboards: list.map((d) => serialize(d, req.user)), categories: [...new Set(list.map((d) => d.category).filter(Boolean))] });
 });
 
@@ -140,9 +152,11 @@ dashboards.post('/', requirePerm('dashboards.upload'), upload.single('file'), (r
   if (!req.file) throw badRequest('فایل داشبورد ارسال نشده است');
   const bundle = processUpload(req.file.buffer, req.file.originalname);
   const title = String(req.body.title || bundle.manifest.name || path.parse(req.file.originalname).name).trim().slice(0, 200);
-  const id = tx(() => Number(run('INSERT INTO dashboards (title, description, category, tags, owner_id, visibility) VALUES (?, ?, ?, ?, ?, ?)',
+  const groupId = req.body.groupId ? Number(req.body.groupId) : req.user.groupId || null;
+  if (groupId && !one('SELECT id FROM groups WHERE id = ?', groupId)) throw badRequest('گروه انتخاب‌شده وجود ندارد');
+  const id = tx(() => Number(run('INSERT INTO dashboards (title, description, category, tags, owner_id, visibility, group_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
     title, req.body.description || bundle.manifest.description || null, req.body.category || null, JSON.stringify(cleanTags(req.body.tags)), req.user.id,
-    req.body.visibility === 'organization' ? 'organization' : 'private').lastInsertRowid));
+    req.body.visibility === 'organization' ? 'organization' : 'private', groupId).lastInsertRowid));
   const d = loadDashboard(id);
   const version = storeVersion(d, bundle, req.user.id, req.body.notes || 'نسخه اولیه');
   afterVersionChange(d, version);
@@ -162,6 +176,12 @@ dashboards.patch('/:id', requirePerm('dashboards.view'), (req, res) => {
   need(req.user, d, 'edit');
   const b = req.body || {};
   if (b.title !== undefined && !String(b.title).trim()) throw badRequest('عنوان الزامی است');
+  if (b.groupId !== undefined) {
+    const gid = b.groupId ? Number(b.groupId) : null;
+    if (gid && !one('SELECT id FROM groups WHERE id = ?', gid)) throw badRequest('گروه انتخاب‌شده وجود ندارد');
+    run("UPDATE dashboards SET group_id = ?, updated_at = datetime('now') WHERE id = ?", gid, d.id);
+    audit(req, 'dashboard.moved', 'dashboard', d.id, { from: d.group_id, to: gid });
+  }
   run(`UPDATE dashboards SET title = ?, description = ?, category = ?, tags = ?, visibility = ?, refresh_interval = ?, updated_at = datetime('now') WHERE id = ?`,
     b.title !== undefined ? String(b.title).trim().slice(0, 200) : d.title,
     b.description !== undefined ? b.description : d.description,

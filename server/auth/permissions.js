@@ -5,7 +5,7 @@ export const PERMISSION_GROUPS = [
   { key: 'datasets', perms: ['datasets.view', 'datasets.manage', 'datasets.bypass_rls'] },
   { key: 'connections', perms: ['connections.view', 'connections.manage'] },
   { key: 'etl', perms: ['etl.view', 'etl.manage', 'etl.run'] },
-  { key: 'users', perms: ['users.view', 'users.manage'] },
+  { key: 'users', perms: ['users.view', 'users.manage', 'groups.manage'] },
   { key: 'roles', perms: ['roles.view', 'roles.manage'] },
   { key: 'system', perms: ['monitoring.view', 'audit.view', 'settings.manage'] },
 ];

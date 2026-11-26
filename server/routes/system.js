@@ -8,6 +8,7 @@ import multer from 'multer';
 import { ACCENTS, LOGO_MAX_BYTES, sniffLogo, saveLogo, removeLogo } from '../lib/branding.js';
 import { AI_PROVIDERS, aiStatus } from '../ai/index.js';
 import { encrypt } from '../lib/crypto.js';
+import { groupIndex, pathNames } from '../lib/groups.js';
 
 export const system = Router();
 
@@ -113,8 +114,10 @@ system.post('/notifications/read', (req, res) => {
 });
 
 /** Minimal user/role directory for share & access dialogs. */
-system.get('/principals', requireAnyPerm('dashboards.upload', 'dashboards.publish', 'datasets.manage', 'connections.manage', 'users.view'), (_req, res) => {
+system.get('/principals', requireAnyPerm('dashboards.upload', 'dashboards.publish', 'datasets.manage', 'connections.manage', 'users.view', 'groups.manage'), (_req, res) => {
+  const index = groupIndex();
   res.json({
+    groups: [...index.values()].map((g) => ({ id: g.id, name: g.name, path: pathNames(g.id, index) })).sort((a, b) => a.path.join('/').localeCompare(b.path.join('/'), 'fa')),
     users: all("SELECT id, username, full_name AS fullName, department FROM users WHERE status = 'active' ORDER BY full_name"),
     roles: all('SELECT id, name FROM roles ORDER BY id'),
   });

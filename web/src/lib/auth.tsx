@@ -13,6 +13,7 @@ export type Me = {
   theme: 'light' | 'dark' | null;
   roles: { id: number; name: string }[];
   permissions: string[];
+  group: { id: number; name: string; path: string[] } | null;
 };
 
 type Ctx = {

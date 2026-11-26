@@ -139,8 +139,8 @@ studio.post('/projects', async (req, res) => {
   const prompt = String(req.body?.prompt || '').trim().slice(0, 4000);
   const datasets = await profileDatasets(ids, req);
   const gen = await generateDashboard({ title, prompt, datasets, currentHtml: null });
-  const id = Number(run("INSERT INTO dashboards (title, description, owner_id, visibility, origin, studio) VALUES (?, ?, ?, 'private', 'studio', ?)",
-    title, String(req.body?.description || '').slice(0, 2000) || null, req.user.id, JSON.stringify({ datasetIds: ids })).lastInsertRowid);
+  const id = Number(run("INSERT INTO dashboards (title, description, owner_id, visibility, origin, studio, group_id) VALUES (?, ?, ?, 'private', 'studio', ?, ?)",
+    title, String(req.body?.description || '').slice(0, 2000) || null, req.user.id, JSON.stringify({ datasetIds: ids }), req.user.groupId || null).lastInsertRowid);
   const d = loadDashboard(id);
   const { version } = saveVersion(req, d, gen.html, prompt || 'ساخت اولیه');
   logStep(d, req.user, 'generate', { prompt, provider: gen.provider, note: gen.note, version });
@@ -205,7 +205,9 @@ studio.post('/projects/:id/submit', (req, res) => {
   if (problems.length) throw badRequest(`داده این بخش‌ها وصل نیست: ${problems.map((p) => p.label).join('، ')}`);
   const message = String(req.body?.message || '').trim().slice(0, 1000) || null;
   const visibility = req.body?.visibility === 'organization' ? 'organization' : 'private';
-  run("UPDATE dashboards SET review_state = 'pending', review_note = NULL, submitted_at = datetime('now'), submitted_by = ?, visibility = ?, updated_at = datetime('now') WHERE id = ?", req.user.id, visibility, d.id);
+  const groupId = req.body?.groupId ? Number(req.body.groupId) : d.group_id;
+  if (groupId && !one('SELECT id FROM groups WHERE id = ?', groupId)) throw badRequest('گروه انتخاب‌شده وجود ندارد');
+  run("UPDATE dashboards SET review_state = 'pending', review_note = NULL, submitted_at = datetime('now'), submitted_by = ?, visibility = ?, group_id = ?, updated_at = datetime('now') WHERE id = ?", req.user.id, visibility, groupId || null, d.id);
   logStep(d, req.user, 'submit', { note: message, version: d.current_version });
   for (const uid of approvers()) if (uid !== req.user.id) notify(uid, 'info', `درخواست انتشار: «${d.title}»`, `${req.user.fullName} داشبورد را برای انتشار فرستاده است.${message ? ` توضیح: ${message}` : ''}`, `/studio/${d.id}`);
   audit(req, 'studio.submitted', 'dashboard', d.id, { version: d.current_version, visibility });
@@ -235,6 +237,11 @@ studio.post('/projects/:id/approve', requirePerm('dashboards.approve'), (req, re
   const problems = checkBindings(d, currentVersion(d).manifest).filter((b) => b.status === 'unbound' || b.status === 'mismatch');
   if (problems.length) throw badRequest(`داده این بخش‌ها وصل نیست: ${problems.map((p) => p.label).join('، ')}`);
   const note = String(req.body?.note || '').trim().slice(0, 1000) || null;
+  if (req.body?.groupId !== undefined) {
+    const gid = req.body.groupId ? Number(req.body.groupId) : null;
+    if (gid && !one('SELECT id FROM groups WHERE id = ?', gid)) throw badRequest('گروه انتخاب‌شده وجود ندارد');
+    run('UPDATE dashboards SET group_id = ? WHERE id = ?', gid, d.id);
+  }
   run(`UPDATE dashboards SET status = 'published', published_version = current_version, review_state = NULL, review_note = ?,
        reviewed_at = datetime('now'), reviewed_by = ?, published_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`, note, req.user.id, d.id);
   logStep(d, req.user, 'approve', { note, version: d.current_version });

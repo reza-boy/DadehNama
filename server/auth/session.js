@@ -54,6 +54,7 @@ export function loadUserContext(userId) {
     tokenVersion: user.token_version,
     roles: roles.map((r) => ({ id: r.id, name: r.name })),
     roleIds: roles.map((r) => r.id),
+    groupId: user.group_id || null,
     permissions,
   };
 }

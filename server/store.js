@@ -285,6 +285,21 @@ const migrations = [
    CREATE INDEX idx_studio_prompts ON studio_prompts(dashboard_id, id);
    UPDATE roles SET permissions = json_insert(json_insert(permissions, '$[#]', 'studio.use'), '$[#]', 'dashboards.approve') WHERE is_system = 2;
    UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'studio.use') WHERE name = 'سازنده داشبورد' AND is_system = 1 AND permissions NOT LIKE '%studio.use%';`,
+  // 8: organisational groups (up to three levels): users belong to one, dashboards are filed in them
+  `CREATE TABLE groups (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     parent_id INTEGER REFERENCES groups(id),
+     name TEXT NOT NULL,
+     description TEXT,
+     is_public INTEGER NOT NULL DEFAULT 0,
+     sort_order INTEGER NOT NULL DEFAULT 0,
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE INDEX idx_groups_parent ON groups(parent_id);
+   ALTER TABLE users ADD COLUMN group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL;
+   ALTER TABLE dashboards ADD COLUMN group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL;
+   UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'groups.manage') WHERE is_system = 2 AND permissions NOT LIKE '%groups.manage%';`,
 ];
 
 export function migrate() {
