@@ -39,7 +39,7 @@ function applyTheme(t: 'light' | 'dark') {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = React.useState<Me | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [orgName, setOrgName] = React.useState('سامانه داشبورد سازمانی');
+  const [orgName, setOrgName] = React.useState('سامانه هوشمند داشبورد');
   const [theme, setThemeState] = React.useState<'light' | 'dark'>(() => {
     try { return (localStorage.getItem('prism-theme') as 'light' | 'dark') || 'dark'; } catch { return 'dark'; }
   });

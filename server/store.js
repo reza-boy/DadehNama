@@ -255,6 +255,8 @@ const migrations = [
   // 3: data engineers can use monitoring by default
   `UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'monitoring.view')
      WHERE name = 'مهندس داده' AND is_system = 1 AND permissions NOT LIKE '%monitoring.view%';`,
+  // 4: new product tagline (only if the admin never customised it)
+  `UPDATE settings SET value = '"سامانه هوشمند داشبورد"' WHERE key = 'orgName' AND value = '"سامانه داشبورد سازمانی"';`,
 ];
 
 export function migrate() {
@@ -290,7 +292,7 @@ export const all = (sql, ...p) => db.prepare(sql).all(...p);
 export const run = (sql, ...p) => db.prepare(sql).run(...p);
 
 const DEFAULT_SETTINGS = {
-  orgName: 'سامانه داشبورد سازمانی',
+  orgName: 'سامانه هوشمند داشبورد',
   logRetentionDays: 30,
   healthCheckMinutes: 5,
   slowQueryMs: 3000,
