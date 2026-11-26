@@ -445,7 +445,13 @@ export default function PipelineEditPage() {
               <Field label="اجرا پس از موفقیت این پایپ‌لاین‌ها">
                 <MultiSelect options={lookups.pipelines.filter((x: any) => String(x.id) !== id).map((x: any) => ({ value: String(x.id), label: x.name }))} value={meta.dependsOn.map(String)} onChange={(v) => setMeta({ ...meta, dependsOn: v.map(Number) })} placeholder="بدون وابستگی" />
               </Field>
-              <label className="flex items-center justify-between gap-3 text-sm">فعال<Switch checked={meta.enabled} onCheckedChange={(v) => setMeta({ ...meta, enabled: v })} aria-label="فعال" /></label>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                وضعیت پایپ‌لاین
+                <span className="flex items-center gap-2">
+                  <span className={cn('text-xs font-medium', meta.enabled ? 'text-success' : 'text-muted-foreground')} aria-hidden>{meta.enabled ? 'فعال' : 'غیرفعال'}</span>
+                  <Switch checked={meta.enabled} onCheckedChange={(v) => setMeta({ ...meta, enabled: v })} aria-label="فعال" />
+                </span>
+              </label>
               {p?.state?.watermark != null && <p className="text-xs text-muted-foreground">نشانگر افزایشی فعلی: <code dir="ltr">{String(p.state.watermark)}</code></p>}
             </div>
           </SectionCard>

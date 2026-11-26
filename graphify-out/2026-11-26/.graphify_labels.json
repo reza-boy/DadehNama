@@ -1,1 +1,24 @@
-{"0": "Panel Pages & Shared UI", "1": "App Shell & UI Primitives", "2": "Config, Seed & Hosting", "3": "Database Connector Drivers", "4": "Server Dependencies", "5": "Routes & Resource Access", "6": "Charts, Jalali & Formatting", "7": "Docker Compose Services", "8": "ETL Runner & SQL Writer", "9": "Auth Sessions & Permissions", "10": "Query Params & ETL Steps", "11": "Web Build Toolchain", "12": "Formula Engine & Tests", "13": "TypeScript Config", "14": "UI Craft Rules", "15": "RTL Dashboard Design", "16": "Platform Feature Overview", "17": "Connector Engine Core", "18": "Prism SDK Runtime", "19": "Sandbox & Build Standard", "20": "SDK Lifecycle & Filters", "21": "Data Binding & RLS", "22": "Builder Workflow & Checklist", "23": "MCP Server Config", "24": "Prism Logo"}
+{
+  "0": "Panel Pages & Shared UI",
+  "1": "App Shell & UI Primitives",
+  "2": "Config, Seed & Hosting",
+  "3": "Database Connector Drivers",
+  "4": "Server Dependencies",
+  "6": "Charts, Jalali & Formatting",
+  "7": "Docker Compose Services",
+  "8": "ETL Runner & SQL Writer",
+  "9": "Auth Sessions & Permissions",
+  "11": "Web Build Toolchain",
+  "12": "Formula Engine & Tests",
+  "13": "TypeScript Config",
+  "14": "UI Craft Rules",
+  "15": "RTL Dashboard Design",
+  "16": "Platform Feature Overview",
+  "18": "Prism SDK Runtime",
+  "19": "Sandbox & Build Standard",
+  "20": "SDK Lifecycle & Filters",
+  "21": "Data Binding & RLS",
+  "22": "Builder Workflow & Checklist",
+  "23": "MCP Server Config",
+  "24": "Prism Logo"
+}
