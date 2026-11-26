@@ -129,11 +129,11 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line
 
 /* Print / Save as PDF: always light, dark readable text, no card or figure split across pages */
 @media print {
-  @page { size: A4; margin: 16mm 14mm; background: #1f252b; }
-  :root { color-scheme: dark !important;
-    --bg: #1f252b !important; --surface: #283038 !important; --sunken: #222a31 !important;
-    --fg: #eef2f3 !important; --muted: #a6b2b9 !important; --line: #38424b !important;
-    --accent: #6bd2c4 !important; --accent-soft: #1d3a37 !important; --accent-fg: #0f2e2a !important; --sand: #d8b47a !important; --path-live: #2aa89b !important; --path-etl: #c98a2e !important; }
+  @page { size: A4; margin: 16mm 14mm; background: #ffffff; }
+  :root { color-scheme: light !important;
+    --bg: #ffffff !important; --surface: #ffffff !important; --sunken: #e9eff1 !important;
+    --fg: #16252e !important; --muted: #526470 !important; --line: #d6e0e4 !important;
+    --accent: #0f8b83 !important; --accent-soft: #e2f3f1 !important; --accent-fg: #ffffff !important; --sand: #a8813f !important; --path-live: #008f86 !important; --path-etl: #b27419 !important; }
   html, body { background: var(--bg) !important; color: var(--fg) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font-size: 11.5pt; line-height: 1.85; padding: 0 !important; }
   .toc { display: none !important; }
