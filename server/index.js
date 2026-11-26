@@ -17,6 +17,7 @@ import { studio } from './routes/studio.js';
 import { setTimezone } from './lib/timezone.js';
 import { getSettings } from './store.js';
 import { groups } from './routes/groups.js';
+import { discussion } from './routes/discussion.js';
 import { aiPackZip } from './kit/aipack.js';
 import { users } from './routes/users.js';
 import { roles } from './routes/roles.js';
@@ -99,6 +100,7 @@ export async function createApp() {
   api.use('/dashboards', dashboards);
   api.use('/studio', studio);
   api.use('/groups', groups);
+  api.use('/discussion', discussion);
   api.use('/etl', etl);
   api.use('/system', system);
   api.use('/monitoring/client-errors', clientErrors);

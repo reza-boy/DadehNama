@@ -67,7 +67,7 @@ function Detail({ g, all, maxDepth, onChanged, onDeleted, onAddChild }: { g: G; 
   };
   const save = () => run(async () => {
     await patch(`/groups/${g.id}`, { name: f.name, description: f.description, isPublic: f.isPublic, parentId: f.parentId });
-    if (!f.isPublic) await put(`/groups/${g.id}/access`, { entries: access });
+    await put(`/groups/${g.id}/access`, { entries: access });
   }, 'گروه ذخیره شد');
   const moveDashboards = () => run(() => post('/groups/move-dashboards', { dashboardIds: picked, groupId: moveTarget }), `${fa(picked.length)} داشبورد منتقل شد`).then((ok) => ok && setPicked([]));
   const remove = async () => {
@@ -100,9 +100,10 @@ function Detail({ g, all, maxDepth, onChanged, onDeleted, onAddChild }: { g: G; 
         </div>
       </SectionCard>
 
-      {!f.isPublic && (
-        <SectionCard title="چه کسانی داشبوردهای این بخش را ببینند؟" description="هر دسترسی به زیربخش‌ها هم می‌رسد. انتخاب یک گروه یعنی اعضای آن گروه و همه زیرگروه‌هایش. تغییرات با دکمه «ذخیره» بالا اعمال می‌شود.">
-          <AccessEditor value={access} onChange={setAccess} levels={false} emptyHint="هیچ‌کس جز مدیران — حداقل گروه خود این بخش را اضافه کنید." />
+      {(
+        <SectionCard title="دسترسی بخش و مسئولان داده" description="هر دسترسی به زیربخش‌ها هم می‌رسد. انتخاب یک گروه یعنی اعضای آن گروه و همه زیرگروه‌هایش. تغییرات با دکمه «ذخیره» بالا اعمال می‌شود.">
+          <AccessEditor value={access} onChange={setAccess} levelLabels={{ view: 'مشاهده', edit: 'مسئول داده' }} emptyHint="هیچ‌کس جز مدیران — حداقل گروه خود این بخش را اضافه کنید." />
+          <p className="mt-3 text-xs leading-6 text-muted-foreground">«مسئول داده» نظرهای کاربران روی داشبوردهای این بخش را تایید می‌کند، به درخواست‌ها پاسخ می‌دهد و یادداشت تحلیلی می‌نویسد.</p>
         </SectionCard>
       )}
 

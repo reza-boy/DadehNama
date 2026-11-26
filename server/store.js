@@ -300,6 +300,26 @@ const migrations = [
    ALTER TABLE users ADD COLUMN group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL;
    ALTER TABLE dashboards ADD COLUMN group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL;
    UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'groups.manage') WHERE is_system = 2 AND permissions NOT LIKE '%groups.manage%';`,
+  // 9: comments on dashboards (moderated by the section's data stewards) and feedback to the data team
+  `CREATE TABLE dashboard_comments (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+     parent_id INTEGER REFERENCES dashboard_comments(id) ON DELETE CASCADE,
+     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     kind TEXT NOT NULL,                -- comment | feedback | insight | reply
+     category TEXT,                     -- feedback: suggestion | data_issue | change_request | question
+     body TEXT NOT NULL,
+     status TEXT NOT NULL,              -- comment: pending | approved | rejected ; feedback: open | in_progress | done | declined
+     title TEXT,                        -- insight headline
+     pinned INTEGER NOT NULL DEFAULT 0, -- insight shown as a banner on the dashboard
+     review_note TEXT,
+     reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     reviewed_at TEXT,
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE INDEX idx_comments_dash ON dashboard_comments(dashboard_id, kind, status);
+   UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'feedback.manage') WHERE (is_system = 2 OR name = 'مهندس داده') AND permissions NOT LIKE '%feedback.manage%';`,
 ];
 
 export function migrate() {

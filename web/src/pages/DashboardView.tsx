@@ -1,8 +1,9 @@
 import * as React from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowRight, RefreshCw, Maximize2, Minimize2, Settings2, Sun, Moon, FilterX, Timer } from 'lucide-react';
+import { ArrowRight, RefreshCw, Maximize2, Minimize2, Settings2, Sun, Moon, FilterX, Timer, MessageSquare } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { accentTone } from '@/lib/branding';
+import { DiscussionPanel, InsightBanner, useDiscussion } from '@/components/app/discussion';
 import { get, post } from '@/lib/api';
 import { cn, fa } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -66,6 +67,8 @@ export default function DashboardViewPage() {
   const [sp] = useSearchParams();
   const kiosk = sp.get('kiosk') === '1';
   const embed = sp.get('embed') === '1'; // inside the studio preview: no navigation chrome
+  const [discussOpen, setDiscussOpen] = React.useState(sp.get('discuss') === '1');
+  const discussion = useDiscussion(embed ? undefined : id);
   const previewVersion = sp.get('version');
   const { theme, setTheme, appName, branding } = useAuth();
   const accent = accentTone(branding.accent, theme).brand;
@@ -194,6 +197,13 @@ export default function DashboardViewPage() {
             <Button variant="ghost" size="icon" aria-label={fullscreen ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'} onClick={() => (document.fullscreenElement ? document.exitFullscreen() : shell.current?.requestFullscreen())}>
               {fullscreen ? <Minimize2 className="size-5" strokeWidth={1.5} /> : <Maximize2 className="size-5" strokeWidth={1.5} />}
             </Button>
+            {!embed && view && (
+              <Button variant={discussOpen ? 'secondary' : 'ghost'} size="sm" aria-pressed={discussOpen} onClick={() => setDiscussOpen((o) => !o)}>
+                <MessageSquare className="size-4" />گفت‌وگو
+                {!!discussion.data && (discussion.data.insights.length + discussion.data.comments.length) > 0 && <span className="tabular-nums text-xs text-muted-foreground">{fa(discussion.data.insights.length + discussion.data.comments.length)}</span>}
+                {!!discussion.data?.pending && <span className="size-2 rounded-full bg-warning" aria-label="نظر در انتظار تایید" />}
+              </Button>
+            )}
             {view?.dashboard.access === 'edit' && !embed && <Button variant="secondary" size="sm" onClick={() => (location.href = `/dashboards/${id}`)}><Settings2 className="size-4" />مدیریت</Button>}
           </div>
           {defs.length > 0 && (
@@ -206,6 +216,8 @@ export default function DashboardViewPage() {
           )}
         </header>
       )}
+      {!embed && <InsightBanner data={discussion.data} onOpen={() => setDiscussOpen(true)} />}
+      <div className="relative flex min-h-0 flex-1">
       <div className="relative flex-1">
         {!loaded && <div className="absolute inset-0 grid grid-cols-4 gap-4 p-5" aria-busy="true" aria-label="در حال بارگذاری داشبورد">
           {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28" />)}<Skeleton className="col-span-3 h-72" /><Skeleton className="h-72" />
@@ -221,6 +233,8 @@ export default function DashboardViewPage() {
             className={cn('absolute inset-0 size-full border-0 bg-background transition-opacity duration-(--motion)', loaded ? 'opacity-100' : 'opacity-0')}
           />
         )}
+      </div>
+      {discussOpen && !embed && <div className="absolute inset-0 z-20 sm:static sm:inset-auto"><DiscussionPanel dashboardId={id!} data={discussion.data} reload={discussion.reload} onClose={() => setDiscussOpen(false)} /></div>}
       </div>
     </div>
   );

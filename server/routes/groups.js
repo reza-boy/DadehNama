@@ -133,7 +133,8 @@ groups.delete('/:id', requirePerm('groups.manage'), (req, res) => {
 /** Who may see this section's dashboards (inherited by its sub-groups). */
 groups.put('/:id/access', requirePerm('groups.manage'), (req, res) => {
   const g = loadGroup(req.params.id);
-  const entries = (req.body?.entries || []).map((e) => ({ ...e, level: 'view' }));
+  // level 'edit' = data steward of the section (moderates comments, answers feedback); 'view' = may see it
+  const entries = (req.body?.entries || []).map((e) => ({ ...e, level: e.level === 'edit' ? 'edit' : 'view' }));
   setAccessEntries('group', g.id, entries);
   audit(req, 'group.access_changed', 'group', g.id, { entries });
   res.json({ access: accessEntries('group', g.id) });

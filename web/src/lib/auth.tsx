@@ -15,6 +15,7 @@ export type Me = {
   roles: { id: number; name: string }[];
   permissions: string[];
   group: { id: number; name: string; path: string[] } | null;
+  steward?: boolean;
 };
 
 type Ctx = {

@@ -113,7 +113,7 @@ let principalsCache: Promise<Principals> | null = null;
 export const loadPrincipals = () => (principalsCache ??= get<Principals>('/system/principals').catch((e) => { principalsCache = null; throw e; }));
 
 /** Editor for resource access entries (users / roles with view or edit level). */
-export function AccessEditor({ value, onChange, levels = true, emptyHint }: { value: AccessEntry[]; onChange: (v: AccessEntry[]) => void; levels?: boolean; emptyHint: React.ReactNode }) {
+export function AccessEditor({ value, onChange, levels = true, levelLabels = { view: 'مشاهده', edit: 'ویرایش' }, emptyHint }: { value: AccessEntry[]; onChange: (v: AccessEntry[]) => void; levels?: boolean; levelLabels?: { view: string; edit: string }; emptyHint: React.ReactNode }) {
   const [p, setP] = React.useState<Principals | null>(null);
   const [pick, setPick] = React.useState('');
   React.useEffect(() => { loadPrincipals().then(setP).catch(() => setP({ users: [], roles: [], groups: [] })); }, []);
@@ -148,7 +148,7 @@ export function AccessEditor({ value, onChange, levels = true, emptyHint }: { va
               {levels && (
                 <div className="w-36">
                   <Select aria-label="سطح دسترسی" value={e.level} onChange={(ev) => onChange(value.map((x, j) => (j === i ? { ...x, level: ev.target.value as 'view' | 'edit' } : x)))}
-                    options={[{ value: 'view', label: 'مشاهده' }, { value: 'edit', label: 'ویرایش' }]} />
+                    options={[{ value: 'view', label: levelLabels.view }, { value: 'edit', label: levelLabels.edit }]} />
                 </div>
               )}
               <Button variant="ghost" size="icon" aria-label="حذف دسترسی" onClick={() => onChange(value.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button>

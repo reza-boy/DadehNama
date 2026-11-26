@@ -504,3 +504,51 @@ test('timezone: server default, admin can change it, schedules follow it', async
   await a.patch('/api/system/settings', { timezone: '' }); // back to the server's own
   assert.equal((await a.get('/api/system/settings')).body.settings.effectiveTimezone, 'Asia/Tehran');
 });
+
+test('discussion: moderated comments, private feedback to the data team, analysis notes by stewards', async () => {
+  const a = await adminClient();
+  const opts = (await a.get('/api/groups/options')).body.groups;
+  const g = (n) => opts.find((x) => x.name === n).id;
+  // a dashboard in «واحد فروش», a steward for that section, two ordinary members
+  const fd = new FormData();
+  fd.append('file', new Blob(['<!doctype html><html lang="fa" dir="rtl"><head><script src="/vendor/prism-sdk.js"></script></head><body>x</body></html>'], { type: 'text/html' }), 'd.html');
+  fd.append('groupId', String(g('واحد فروش')));
+  const dash = (await (await fetch(base + '/api/dashboards', { method: 'POST', headers: { cookie: a.cookie(), 'X-Prism-CSRF': '1' }, body: fd })).json()).dashboard;
+  await a.post(`/api/dashboards/${dash.id}/publish`);
+  const { c: steward, id: stewardId } = await makeUser('sales_steward', 'بیننده');
+  const { c: u1 } = await makeUser('sales_u1', 'بیننده');
+  const { c: u2 } = await makeUser('sales_u2', 'بیننده');
+  await a.put(`/api/groups/${g('واحد فروش')}/access`, { entries: [{ principal_type: 'group', principal_id: g('واحد فروش'), level: 'view' }, { principal_type: 'user', principal_id: stewardId, level: 'edit' }] });
+  assert.equal((await steward.get('/api/auth/me')).body.user.steward, true);
+  assert.equal((await u1.get('/api/auth/me')).body.user.steward, false);
+
+  // comment: pending until the steward approves; author sees their own pending one
+  const cm = (await u1.post(`/api/discussion/dashboard/${dash.id}`, { kind: 'comment', body: 'فروش شمال در آبان افت کرده؟' })).body;
+  assert.equal(cm.status, 'pending');
+  assert.equal((await u2.get(`/api/discussion/dashboard/${dash.id}`)).body.comments.length, 0);
+  assert.equal((await u1.get(`/api/discussion/dashboard/${dash.id}`)).body.comments.length, 1);
+  assert.equal((await u2.post(`/api/discussion/${cm.id}/review`, { action: 'approve' })).status, 403);
+  const inbox = (await steward.get('/api/discussion/inbox')).body;
+  assert.equal(inbox.counts.pendingComments, 1);
+  assert.equal((await steward.post(`/api/discussion/${cm.id}/review`, { action: 'approve' })).status, 200);
+  assert.equal((await u2.get(`/api/discussion/dashboard/${dash.id}`)).body.comments.length, 1);
+
+  // feedback: private — the other member never sees it; steward replies and sets status; author is notified
+  const fb = (await u1.post(`/api/discussion/dashboard/${dash.id}`, { kind: 'feedback', category: 'change_request', body: 'لطفاً تفکیک استانی اضافه شود' })).body;
+  assert.equal((await u2.get(`/api/discussion/dashboard/${dash.id}`)).body.feedback.length, 0);
+  await steward.post(`/api/discussion/${fb.id}/reply`, { body: 'در نسخه بعدی اضافه می‌شود' });
+  await steward.post(`/api/discussion/${fb.id}/status`, { status: 'in_progress' });
+  const mine = (await u1.get(`/api/discussion/dashboard/${dash.id}`)).body.feedback[0];
+  assert.equal(mine.status, 'in_progress');
+  assert.equal(mine.replies[0].body, 'در نسخه بعدی اضافه می‌شود');
+  assert.ok((await u1.get('/api/system/notifications')).body.notifications.some((n) => n.title.includes('در حال بررسی')));
+
+  // analysis note: only stewards / data team; visible to every viewer; one pinned banner
+  assert.equal((await u1.post(`/api/discussion/dashboard/${dash.id}`, { kind: 'insight', body: 'x' })).status, 403);
+  await steward.post(`/api/discussion/dashboard/${dash.id}`, { kind: 'insight', title: 'افت فصلی', body: 'افت آبان به دلیل تعطیلات است.', pinned: true });
+  const seen = (await u2.get(`/api/discussion/dashboard/${dash.id}`)).body.insights;
+  assert.equal(seen[0].title, 'افت فصلی'); assert.equal(seen[0].pinned, true);
+  // someone without access to the dashboard sees nothing
+  const { c: other } = await makeUser('fin_user', 'بیننده', { groupName: 'خزانه‌داری' });
+  assert.equal((await other.get(`/api/discussion/dashboard/${dash.id}`)).status, 403);
+});

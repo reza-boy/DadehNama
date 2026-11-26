@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, LayoutGrid, Database, Table2, Workflow, Users, ShieldCheck, ScrollText, Settings, BookOpen,
-  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity, Sparkles, FolderTree, Gauge, ClipboardCheck, Shield, BarChart3,
+  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity, Sparkles, FolderTree, Gauge, ClipboardCheck, Shield, BarChart3, MessagesSquare,
 } from 'lucide-react';
 import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { get, post } from '@/lib/api';
 import { relTime } from '@/lib/format';
 
-type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; perms?: string[]; any?: boolean; end?: boolean };
+type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; perms?: string[]; any?: boolean; end?: boolean; steward?: boolean };
 type NavSection = { title?: string; items: NavItem[] };
 
 /** User view: what people come to see and build. */
@@ -22,6 +22,9 @@ const USER_NAV: NavSection[] = [
   { items: [
     { to: '/', label: 'میز کار', icon: LayoutDashboard },
     { to: '/dashboards', label: 'همه داشبوردها', icon: LayoutGrid, perms: ['dashboards.view'] },
+  ] },
+  { title: 'داده و تحلیل', items: [
+    { to: '/feedback', label: 'نظرات و درخواست‌ها', icon: MessagesSquare, perms: ['feedback.manage', 'dashboards.admin'], any: true, steward: true },
   ] },
   { title: 'ساخت داشبورد', items: [
     { to: '/studio', label: 'استودیو داشبورد', icon: Sparkles, perms: ['studio.use'] },
@@ -34,6 +37,7 @@ const ADMIN_NAV: NavSection[] = [
   { items: [
     { to: '/admin', label: 'پیشخوان مدیریت', icon: Gauge, end: true },
     { to: '/admin/reviews', label: 'صف تایید انتشار', icon: ClipboardCheck, perms: ['dashboards.approve'] },
+    { to: '/feedback', label: 'نظرات و درخواست‌ها', icon: MessagesSquare, perms: ['feedback.manage'] },
   ] },
   { title: 'داده', items: [
     { to: '/connections', label: 'اتصال‌ها', icon: Database, perms: ['connections.view'] },
@@ -92,7 +96,7 @@ function ViewSwitch({ compact }: { compact?: boolean }) {
 }
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
-  const { can, canAny } = useAuth();
+  const { can, canAny, me } = useAuth();
   const loc = useLocation();
   const nav = useNavigate();
   const admin = isAdminPath(loc.pathname);
@@ -101,7 +105,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <>
       {sections.map((g, gi) => {
-        const items = g.items.filter((i) => !i.perms || (i.any ? canAny(...i.perms) : can(...i.perms)));
+        const items = g.items.filter((i) => (i.steward && me?.steward) || !i.perms || (i.any ? canAny(...i.perms) : can(...i.perms)));
         if (!items.length) return null;
         return (
           <React.Fragment key={gi}>

@@ -126,3 +126,26 @@ export function ensureDefaultGroups() {
   run("UPDATE dashboards SET group_id = ? WHERE group_id IS NULL AND visibility = 'organization'", pub);
   return { pub, it, fin, sales };
 }
+
+/**
+ * Data stewards of a section: access entries with level 'edit' on the group or any ancestor.
+ * They moderate comments and answer feedback for dashboards in that section.
+ */
+export function isSteward(user, groupId, index = groupIndex()) {
+  if (!groupId) return false;
+  const mine = new Set(userGroupChain(user, index));
+  for (const gid of ancestry(groupId, index)) {
+    const entries = all("SELECT principal_type, principal_id FROM resource_access WHERE resource_type = 'group' AND resource_id = ? AND level = 'edit'", gid);
+    for (const e of entries) {
+      if (e.principal_type === 'user' && e.principal_id === user.id) return true;
+      if (e.principal_type === 'role' && user.roleIds.includes(e.principal_id)) return true;
+      if (e.principal_type === 'group' && mine.has(e.principal_id)) return true;
+    }
+  }
+  return false;
+}
+
+/** Ids of groups where the user is a steward (including sub-groups). */
+export function stewardGroups(user, index = groupIndex()) {
+  return [...index.keys()].filter((id) => isSteward(user, id, index));
+}
