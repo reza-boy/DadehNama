@@ -77,8 +77,8 @@ export default function LoginPage() {
             ))}
           </div>
           <div className="space-y-2">
-            <p className="font-display text-xl">داشبوردهای تیم، روی داده‌ی واقعی سازمان</p>
-            <p className="max-w-md text-sm text-muted-foreground">داشبوردی را که با هوش مصنوعی ساخته‌اید آپلود کنید، به پایگاه داده وصلش کنید و با دسترسی کنترل‌شده در اختیار همکاران بگذارید.</p>
+            <p className="font-display text-xl">از داده تا داشبورد، با هوش مصنوعی</p>
+            <p className="max-w-md text-sm text-muted-foreground">داده‌های واحد خود را با کمک هوش مصنوعی به داشبوردهای تحلیلی تبدیل کنید و آن‌ها را با دسترسی کنترل‌شده در اختیار همکاران خود قرار دهید.</p>
           </div>
         </div>
       </aside>
