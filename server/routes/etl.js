@@ -15,6 +15,9 @@ import { readFileRows } from '../etl/extract.js';
 import { inferColumns } from '../connectors/sqlwriter.js';
 import { loadPipeline, validateDefinition, previewPipeline, startRun, schedulePipeline, unschedulePipeline, isValidCron } from '../etl/runner.js';
 import { canUseConnection } from './connections.js';
+import { canUseDataset } from './datasets.js';
+import { loadDataset } from '../datasets/service.js';
+import { can } from '../auth/session.js';
 
 export const etl = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024, files: 1 } });
@@ -31,14 +34,30 @@ function serialize(p, withDef = true) {
   };
 }
 
-/** Check that every connection referenced in a definition is usable by this user. */
+/**
+ * Check that every connection and dataset referenced in a definition is usable by this user.
+ * Pipelines run unattended with full access, so a dataset protected by row-level security may only
+ * be used as a source by someone who may bypass RLS — otherwise ETL would copy protected rows
+ * into an unprotected warehouse table.
+ */
 function assertSources(def, user) {
   const ids = [];
-  const visit = (src) => { if (src?.kind === 'connection') ids.push(src.connectionId); };
+  const datasetIds = [];
+  const visit = (src) => {
+    if (src?.kind === 'connection') ids.push(src.connectionId);
+    if (src?.kind === 'dataset') datasetIds.push(src.datasetId);
+  };
   visit(def.source);
   for (const s of def.steps || []) visit(s.source);
   if (def.target?.connectionId) ids.push(def.target.connectionId);
   for (const id of ids) if (!canUseConnection(user, loadConnection(id))) throw forbidden('به یکی از اتصال‌های استفاده‌شده دسترسی ندارید');
+  for (const id of datasetIds) {
+    const ds = loadDataset(id);
+    if (!canUseDataset(user, ds) || !canUseConnection(user, loadConnection(ds.connection_id))) throw forbidden(`به دیتاست «${ds.name}» یا اتصال آن دسترسی ندارید`);
+    if (ds.rls_filter?.trim() && !can(user, 'datasets.bypass_rls')) {
+      throw forbidden(`دیتاست «${ds.name}» امنیت سطح سطر دارد و فقط کاربران دارای مجوز «عبور از امنیت سطح سطر» می‌توانند آن را منبع پایپ‌لاین کنند`);
+    }
+  }
 }
 
 function validate(b, user, selfId = null) {

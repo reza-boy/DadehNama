@@ -127,6 +127,11 @@ test('row-level security filters rows by user attribute', async () => {
   // admins bypass
   const all = await a.post(`/api/datasets/${ds.body.dataset.id}/run`, { values: {} });
   assert.ok(all.body.rows.length > 1);
+  // ETL must not be a way around RLS: an RLS-protected dataset cannot be a pipeline source without bypass_rls
+  const def = { source: { kind: 'dataset', datasetId: ds.body.dataset.id }, steps: [], target: { table: 'rls_leak' } };
+  assert.equal((await analyst.post('/api/etl/preview', { definition: def })).status, 403);
+  assert.equal((await analyst.post('/api/etl/pipelines', { name: 'leak', definition: def })).status, 403);
+  assert.equal((await a.post('/api/etl/preview', { definition: def })).status, 200, 'admin (bypass) may');
 });
 
 test('read-only connections reject writes', async () => {
