@@ -126,6 +126,29 @@ details { border: 1px solid var(--line); border-radius: 12px; background: var(--
 details summary { cursor: pointer; font-weight: 600; }
 details[open] summary { margin-bottom: .4rem; }
 footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+
+/* Print / Save as PDF: always light, dark readable text, no card or figure split across pages */
+@media print {
+  @page { size: A4; margin: 16mm 14mm; }
+  :root { color-scheme: light !important;
+    --bg: #ffffff !important; --surface: #ffffff !important; --sunken: #f1f4f5 !important;
+    --fg: #0c161c !important; --muted: #2f3d46 !important; --line: #b9c6cc !important;
+    --accent: #0b6f69 !important; --accent-soft: #e6f3f1 !important; --path-live: #007a72 !important; --path-etl: #9a6414 !important; }
+  html, body { background: #fff !important; color: #0c161c !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-size: 11.5pt; line-height: 1.85; padding: 0 !important; }
+  .toc { display: none !important; }
+  .shell { display: block !important; max-width: none !important; padding: 0 !important; }
+  .card h4, h1, h2, h3, strong, b, summary { color: #0c161c !important; }
+  .card p, .card li, .muted, figcaption, .facts span, .lead { color: #2f3d46 !important; }
+  .card, figure, .tbl, pre, details, .note, .facts, .pipe, .steps li, tr, .sw, .kpi { break-inside: avoid; page-break-inside: avoid; }
+  .grid2, .pair { display: block !important; }
+  .grid2 > .card, .pair > figure { margin-bottom: 10px; }
+  h2, h3, .sec-head { break-after: avoid; page-break-after: avoid; }
+  section { padding-top: 1.4rem; }
+  details { display: block; } details > *:not(summary) { display: block !important; }
+  a { color: inherit; text-decoration: none; }
+  figure img { max-height: 115mm; width: auto; max-width: 100%; margin-inline: auto; }
+}
 </style>
 
 <div class="shell">
