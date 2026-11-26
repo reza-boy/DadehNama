@@ -9,7 +9,7 @@ import { loadConnection, runQuery } from '../connectors/index.js';
 import { isValidTableName } from '../connectors/sqlwriter.js';
 import { loadDataset, executeDataset } from '../datasets/service.js';
 
-const ETL_MAX_ROWS = Number(process.env.PRISM_ETL_MAX_ROWS || 2_000_000);
+export const ETL_MAX_ROWS = Number(process.env.PRISM_ETL_MAX_ROWS || 2_000_000);
 
 function autoValue(v) {
   if (v === '' || v === undefined) return null;
@@ -69,27 +69,27 @@ export async function readFileRows(fileId, opts = {}) {
  *   { kind: 'connection', connectionId, query }   { kind: 'table', table }   (warehouse)
  *   { kind: 'file', fileId, sheet?, delimiter? }  { kind: 'dataset', datasetId, params? }
  */
-export async function extract(source, { state = {}, limit, systemUser } = {}) {
+export async function extract(source, { state = {}, limit, systemUser, meta } = {}) {
   if (!source?.kind) throw badRequest('منبع داده مشخص نشده است');
   const maxRows = Math.min(limit || ETL_MAX_ROWS, ETL_MAX_ROWS);
   switch (source.kind) {
     case 'connection': {
       const conn = loadConnection(source.connectionId);
       const values = { watermark: state.watermark ?? source.initialWatermark ?? '1900-01-01' };
-      const r = await runQuery({ ...conn, read_only: 1 }, source.query, values, { maxRows, timeoutMs: 10 * 60 * 1000 });
+      const r = await runQuery({ ...conn, read_only: 1 }, source.query, values, { maxRows, timeoutMs: 10 * 60 * 1000, meta });
       return r.rows;
     }
     case 'table': {
       if (!isValidTableName(source.table)) throw badRequest('نام جدول نامعتبر است');
       const wh = one('SELECT * FROM connections WHERE is_system = 2');
-      const r = await runQuery(wh, `SELECT * FROM "${source.table}"`, {}, { maxRows });
+      const r = await runQuery(wh, `SELECT * FROM "${source.table}"`, {}, { maxRows, meta });
       return r.rows;
     }
     case 'file':
       return (await readFileRows(source.fileId, source)).slice(0, maxRows);
     case 'dataset': {
       const ds = loadDataset(source.datasetId);
-      return (await executeDataset(ds, source.params || {}, systemUser, { useCache: false })).rows;
+      return (await executeDataset(ds, source.params || {}, systemUser, { useCache: false, meta })).rows;
     }
     default:
       throw badRequest(`نوع منبع ناشناخته: ${source.kind}`);

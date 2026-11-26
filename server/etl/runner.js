@@ -5,7 +5,7 @@ import { notify } from '../lib/audit.js';
 import { loadConnection, writeToConnection } from '../connectors/index.js';
 import { inferColumns } from '../connectors/sqlwriter.js';
 import { invalidateDatasetCache } from '../datasets/service.js';
-import { extract } from './extract.js';
+import { extract, ETL_MAX_ROWS } from './extract.js';
 import { applySteps } from './steps.js';
 
 const running = new Set();
@@ -32,10 +32,11 @@ const helpers = (state) => ({ extract: (src) => extract(src, { state, systemUser
 /** Run extract + transforms on a sample, returning the shape after each step (for the builder UI). */
 export async function previewPipeline(def, { limit = 2000 } = {}) {
   const started = Date.now();
-  const rows = await extract(def.source, { limit, systemUser: SYSTEM_USER });
+  const rows = await extract(def.source, { limit, systemUser: SYSTEM_USER, meta: { source: 'etl-preview' } });
   const stages = [{ label: 'source', rowsOut: rows.length, columns: inferColumns(rows), sample: rows.slice(0, 50) }];
-  await applySteps(rows, def.steps, { extract: (src) => extract(src, { limit, systemUser: SYSTEM_USER }) }, (s) =>
-    stages.push({ label: s.type, index: s.index, rowsIn: s.rowsIn, rowsOut: s.rowsOut, ms: s.ms, columns: inferColumns(s.rows), sample: s.rows.slice(0, 50) }));
+  await applySteps(rows, def.steps, { extract: (src) => extract(src, { limit, systemUser: SYSTEM_USER, meta: { source: 'etl-preview' } }) }, (s) => {
+    if (s.phase === 'done') stages.push({ label: s.type, index: s.index, rowsIn: s.rowsIn, rowsOut: s.rowsOut, ms: s.ms, columns: inferColumns(s.rows), sample: s.rows.slice(0, 50) });
+  });
   return { stages, durationMs: Date.now() - started, sampled: rows.length >= limit };
 }
 
@@ -59,37 +60,115 @@ function syncMaterializedDataset(p, conn, def, columns) {
   invalidateDatasetCache();
 }
 
-async function execute(p, runId) {
-  const log = [];
-  const say = (m) => log.push(`[${new Date().toISOString()}] ${m}`);
+/** Structured, live run log: every event is written immediately so a running pipeline can be tailed. */
+function eventWriter(runId, pipelineId) {
+  const lines = [];
+  const ev = (level, stage, message, data = null, step = null) => {
+    const ts = new Date().toISOString();
+    try {
+      run('INSERT INTO run_events (run_id, pipeline_id, ts, level, stage, step, message, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        runId, pipelineId, ts, level, stage, step, message, data == null ? null : JSON.stringify(data).slice(0, 50000));
+    } catch (e) {
+      console.error('[prism] run event write failed', e.message);
+    }
+    lines.push(`${ts} ${level.toUpperCase().padEnd(5)} [${stage}${step != null ? ` #${step + 1}` : ''}] ${message}`);
+  };
+  return { ev, lines };
+}
+
+function describeSource(src) {
+  switch (src?.kind) {
+    case 'connection': {
+      const c = one('SELECT name, type FROM connections WHERE id = ?', src.connectionId);
+      return { kind: 'connection', connection: c?.name ?? `#${src.connectionId} (حذف‌شده)`, type: c?.type, query: src.query, incremental: src.incremental?.column || null };
+    }
+    case 'file': {
+      const f = one('SELECT name, kind, size FROM files WHERE id = ?', src.fileId);
+      return { kind: 'file', file: f?.name ?? `#${src.fileId} (حذف‌شده)`, format: f?.kind, size: f?.size, sheet: src.sheet || null, autoType: src.autoType !== false };
+    }
+    case 'table': return { kind: 'table', table: src.table };
+    case 'dataset': {
+      const d = one('SELECT name FROM datasets WHERE id = ?', src.datasetId);
+      return { kind: 'dataset', dataset: d?.name ?? `#${src.datasetId} (حذف‌شده)` };
+    }
+    default: return src;
+  }
+}
+
+/** Step config without bulky nested parts, for the log. */
+function describeStep(step) {
+  const { type, disabled, ...cfg } = step;
+  if (cfg.source) cfg.source = describeSource(cfg.source);
+  return cfg;
+}
+
+const colNames = (rows) => (rows.length ? Object.keys(rows[0]) : []);
+
+async function execute(p, runId, ev, where) {
   const stats = [];
   const def = validateDefinition(p.definition);
-  say(`استخراج از منبع ${def.source.kind}`);
-  const rows = await extract(def.source, { state: p.state, systemUser: SYSTEM_USER });
-  say(`${rows.length} سطر استخراج شد`);
+  const meta = { source: 'etl', pipelineId: p.id, runId };
+
+  where.stage = 'extract';
+  const srcInfo = describeSource(def.source);
+  ev('info', 'extract', 'شروع استخراج از منبع', { ...srcInfo, watermark: def.source.incremental ? (p.state.watermark ?? null) : undefined });
+  let t0 = Date.now();
+  const rows = await extract(def.source, { state: p.state, systemUser: SYSTEM_USER, meta });
+  const srcCols = colNames(rows);
+  ev('info', 'extract', `${rows.length} سطر استخراج شد`, { rows: rows.length, ms: Date.now() - t0, columns: srcCols });
+  if (!rows.length) ev('warn', 'extract', 'منبع هیچ سطری برنگرداند؛ کوئری/فیلتر منبع یا نشانگر افزایشی را بررسی کنید');
+  if (rows.length >= ETL_MAX_ROWS) ev('warn', 'extract', `به سقف ${ETL_MAX_ROWS} سطر رسید؛ ممکن است داده ناقص باشد`);
   run('UPDATE pipeline_runs SET rows_extracted = ? WHERE id = ?', rows.length, runId);
-  const out = await applySteps(rows, def.steps, helpers(p.state), (s) => {
-    stats.push({ index: s.index, type: s.type, rowsIn: s.rowsIn, rowsOut: s.rowsOut, ms: s.ms });
-    say(`گام ${s.index + 1} (${s.type}): ${s.rowsIn} ← ${s.rowsOut} سطر در ${s.ms}ms`);
+
+  where.stage = 'transform';
+  let prevCols = srcCols;
+  const active = def.steps.filter((x) => !x.disabled).length;
+  if (def.steps.length) ev('info', 'transform', `${active} گام تبدیل فعال${def.steps.length > active ? ` (${def.steps.length - active} گام غیرفعال)` : ''}`);
+  const out = await applySteps(rows, def.steps, { extract: (src) => extract(src, { state: p.state, systemUser: SYSTEM_USER, meta }) }, (st) => {
+    if (st.phase === 'start') {
+      where.step = st.index;
+      ev('debug', 'transform', `شروع گام ${st.type}`, { config: describeStep(def.steps[st.index]), rowsIn: st.rowsIn }, st.index);
+      return;
+    }
+    const cols = colNames(st.rows);
+    const added = cols.filter((c) => !prevCols.includes(c));
+    const removed = prevCols.filter((c) => !cols.includes(c));
+    prevCols = cols.length ? cols : prevCols;
+    stats.push({ index: st.index, type: st.type, rowsIn: st.rowsIn, rowsOut: st.rowsOut, ms: st.ms });
+    ev('info', 'transform', `گام ${st.type}: ${st.rowsIn} ← ${st.rowsOut} سطر`, { rowsIn: st.rowsIn, rowsOut: st.rowsOut, ms: st.ms, addedColumns: added, removedColumns: removed }, st.index);
+    if (st.rowsIn > 0 && st.rowsOut === 0) ev('warn', 'transform', `گام ${st.type} همه سطرها را حذف کرد؛ شرط‌ها و نام ستون‌ها را بررسی کنید`, { config: describeStep(def.steps[st.index]) }, st.index);
   });
+  where.step = null;
+
+  where.stage = 'load';
   const conn = targetConnection(def);
   const columns = inferColumns(out);
+  const emptyCols = columns.filter((c) => out.length && out.every((r) => r[c.name] == null || r[c.name] === '')).map((c) => c.name);
+  if (emptyCols.length) ev('warn', 'load', `ستون‌های کاملاً خالی: ${emptyCols.join('، ')}`, { columns: emptyCols });
   if (!out.length && def.target.mode !== 'replace') {
-    say('داده جدیدی برای بارگذاری وجود ندارد');
+    ev('info', 'load', 'داده جدیدی برای بارگذاری وجود ندارد');
   } else {
-    say(`بارگذاری ${out.length} سطر در ${conn.name} → ${def.target.table} (${def.target.mode || 'replace'})`);
+    const target = { connection: conn.name, type: conn.type, table: def.target.table, mode: def.target.mode || 'replace', keys: def.target.keys || [] };
+    ev('info', 'load', `بارگذاری ${out.length} سطر در ${conn.name} ← ${def.target.table}`, { ...target, columns: columns.map((c) => `${c.name}:${c.type}`) });
+    t0 = Date.now();
     await writeToConnection(conn, { table: def.target.table, rows: out, columns: out.length ? columns : [{ name: 'empty', type: 'text' }], mode: def.target.mode || 'replace', keys: def.target.keys || [] });
+    ev('info', 'load', `بارگذاری کامل شد`, { rows: out.length, ms: Date.now() - t0 });
   }
+  where.stage = 'finalize';
   syncMaterializedDataset(p, conn, def, columns);
+  if (def.target.createDataset !== false) ev('debug', 'finalize', 'دیتاست خروجی به‌روز شد', { table: def.target.table });
 
   // Incremental watermark: remember the max value of the watermark column.
   const wm = def.source.incremental?.column;
   if (wm && rows.length) {
-    const max = rows.reduce((m, r) => (r[wm] != null && (m == null || r[wm] > m) ? r[wm] : m), p.state.watermark ?? null);
-    run('UPDATE pipelines SET state = ? WHERE id = ?', JSON.stringify({ ...p.state, watermark: max }), p.id);
-    say(`نشانگر افزایشی به ${max} به‌روز شد`);
+    if (!(wm in rows[0])) ev('warn', 'finalize', `ستون نشانگر «${wm}» در داده منبع نیست؛ نشانگر به‌روز نشد`);
+    else {
+      const max = rows.reduce((m, r) => (r[wm] != null && (m == null || r[wm] > m) ? r[wm] : m), p.state.watermark ?? null);
+      run('UPDATE pipelines SET state = ? WHERE id = ?', JSON.stringify({ ...p.state, watermark: max }), p.id);
+      ev('info', 'finalize', `نشانگر افزایشی به‌روز شد`, { column: wm, from: p.state.watermark ?? null, to: max });
+    }
   }
-  return { rowsLoaded: out.length, stats, log };
+  return { rowsLoaded: out.length, stats };
 }
 
 /** Start a pipeline run. Returns the run id; execution continues in the background. */
@@ -97,31 +176,55 @@ export function startRun(pipelineId, { trigger = 'manual', userId = null, attemp
   const p = loadPipeline(pipelineId);
   if (running.has(p.id)) throw badRequest('این پایپ‌لاین در حال اجراست');
   running.add(p.id);
-  const runId = Number(run('INSERT INTO pipeline_runs (pipeline_id, status, trigger, attempt, triggered_by) VALUES (?, ?, ?, ?, ?)', p.id, 'running', trigger, attempt, userId).lastInsertRowid);
+  const runId = Number(run('INSERT INTO pipeline_runs (pipeline_id, status, trigger, attempt, triggered_by, definition) VALUES (?, ?, ?, ?, ?, ?)',
+    p.id, 'running', trigger, attempt, userId, JSON.stringify(p.definition)).lastInsertRowid);
   run("UPDATE pipelines SET last_status = 'running', last_run_at = datetime('now') WHERE id = ?", p.id);
+  const { ev, lines } = eventWriter(runId, p.id);
+  const by = userId ? one('SELECT username FROM users WHERE id = ?', userId)?.username : null;
+  ev('info', 'run', `اجرای پایپ‌لاین «${p.name}» شروع شد`, { trigger, attempt, maxAttempts: (p.retries || 0) + 1, user: by, schedule: p.schedule, node: process.version });
+  const startedAt = Date.now();
+  const where = { stage: 'run', step: null };
 
   const done = (async () => {
     try {
-      const r = await execute(p, runId);
-      run("UPDATE pipeline_runs SET status = 'success', rows_loaded = ?, step_stats = ?, log = ?, finished_at = datetime('now') WHERE id = ?",
-        r.rowsLoaded, JSON.stringify(r.stats), r.log.join('\n'), runId);
+      const r = await execute(p, runId, ev, where);
+      const ms = Date.now() - startedAt;
+      ev('info', 'run', `اجرا با موفقیت در ${ms}ms تمام شد`, { rowsLoaded: r.rowsLoaded, ms });
+      run("UPDATE pipeline_runs SET status = 'success', rows_loaded = ?, step_stats = ?, log = ?, duration_ms = ?, finished_at = datetime('now') WHERE id = ?",
+        r.rowsLoaded, JSON.stringify(r.stats), lines.join('\n'), ms, runId);
       run("UPDATE pipelines SET last_status = 'success' WHERE id = ?", p.id);
       running.delete(p.id);
       // Chain: run pipelines that depend on this one.
-      for (const dep of all("SELECT id, depends_on FROM pipelines WHERE enabled = 1")) {
+      for (const dep of all('SELECT id, name, depends_on FROM pipelines WHERE enabled = 1')) {
         if (parseJSON(dep.depends_on, []).includes(p.id)) {
-          try { startRun(dep.id, { trigger: 'dependency' }); } catch { /* already running */ }
+          try {
+            const next = startRun(dep.id, { trigger: 'dependency' });
+            ev('info', 'run', `پایپ‌لاین وابسته «${dep.name}» اجرا شد`, { pipelineId: dep.id, runId: next.runId });
+          } catch (e) {
+            ev('warn', 'run', `پایپ‌لاین وابسته «${dep.name}» اجرا نشد: ${e.message}`);
+          }
         }
       }
     } catch (e) {
       running.delete(p.id);
+      const ms = Date.now() - startedAt;
+      const step = e.stepIndex ?? where.step;
+      const stage = where.stage;
       const retry = attempt <= (p.retries || 0);
-      run("UPDATE pipeline_runs SET status = 'failed', error = ?, finished_at = datetime('now') WHERE id = ?", String(e.message).slice(0, 4000), runId);
+      ev('error', stage, String(e.message), {
+        stage, step: step != null ? step + 1 : null, stepType: e.stepType ?? (step != null ? p.definition.steps?.[step]?.type : null),
+        status: e.status, details: e.details,
+        stack: (e.stack || '').split('\n').slice(0, 12).join('\n'),
+        hint: stage === 'extract' || stage === 'load' ? 'کوئری دقیق ارسال‌شده به پایگاه داده در «لاگ کوئری‌ها» با شناسه همین اجرا ثبت شده است' : undefined,
+      }, step);
+      if (retry) ev('warn', 'run', `تلاش مجدد ${attempt + 1} از ${(p.retries || 0) + 1} تا ${15 * attempt} ثانیه دیگر`);
+      run("UPDATE pipeline_runs SET status = 'failed', error = ?, error_stage = ?, error_step = ?, log = ?, duration_ms = ?, finished_at = datetime('now') WHERE id = ?",
+        String(e.message).slice(0, 4000), stage, step, lines.join('\n'), ms, runId);
       run('UPDATE pipelines SET last_status = ? WHERE id = ?', retry ? 'retrying' : 'failed', p.id);
       if (retry) {
         setTimeout(() => { try { startRun(p.id, { trigger: 'retry', attempt: attempt + 1 }); } catch {} }, 15000 * attempt).unref();
       } else {
-        notify(p.created_by, 'error', `اجرای پایپ‌لاین «${p.name}» ناموفق بود`, String(e.message).slice(0, 500), `/etl/${p.id}`);
+        notify(p.created_by, 'error', `اجرای پایپ‌لاین «${p.name}» ناموفق بود`, `مرحله ${stage}${step != null ? `، گام ${step + 1}` : ''}: ${String(e.message).slice(0, 400)}`, `/admin/monitoring/runs/${runId}`);
       }
     }
   })();
@@ -148,6 +251,16 @@ export function startScheduler() {
   // Runs interrupted by a restart are marked failed.
   run("UPDATE pipeline_runs SET status = 'failed', error = 'سرور هنگام اجرا متوقف شد', finished_at = datetime('now') WHERE status = 'running'");
   for (const p of all('SELECT * FROM pipelines WHERE enabled = 1 AND schedule IS NOT NULL')) schedulePipeline(p);
+}
+
+/** Next scheduled run time (ISO) for a pipeline, if it is scheduled in this process. */
+export function nextRunAt(id) {
+  try {
+    const d = tasks.get(id)?.getNextRun();
+    return d ? new Date(d).toISOString() : null;
+  } catch {
+    return null;
+  }
 }
 
 export const isValidCron = (expr) => cron.validate(expr);

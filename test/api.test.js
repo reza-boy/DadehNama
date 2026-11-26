@@ -188,3 +188,38 @@ test('audit log records security events', async () => {
   const actions = new Set(r.body.entries.map((e) => e.action));
   for (const x of ['auth.login', 'auth.login_failed', 'auth.locked', 'user.created', 'dataset.created', 'dashboard.published']) assert.ok(actions.has(x), x);
 });
+
+test('monitoring: request id, query log trace, structured run events, permission', async () => {
+  const a = await adminClient();
+  const conn = (await a.get('/api/connections')).body.connections.find((x) => x.systemKind === 'demo');
+  // a user-visible error carries a request id that traces to the exact query
+  const bad = await a.post('/api/datasets/preview', { connectionId: conn.id, query: 'SELECT missing_col FROM sales', params: [] });
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.requestId, /^[0-9a-f]{12}$/);
+  const trace = await a.get(`/api/monitoring/trace/${bad.body.requestId}`);
+  assert.equal(trace.body.queries.length, 1);
+  assert.equal(trace.body.queries[0].status, 'error');
+  assert.equal(trace.body.queries[0].sql_text, 'SELECT missing_col FROM sales');
+  // a failing pipeline records the failing stage/step and ordered events
+  const p = await a.post('/api/etl/pipelines', { name: 'broken', definition: { source: { kind: 'connection', connectionId: conn.id, query: 'SELECT region, amount FROM sales' }, steps: [{ type: 'formula', name: 'x', expression: 'amount * nope' }], target: { table: 'broken_t' } } });
+  await a.post(`/api/etl/pipelines/${p.body.pipeline.id}/run`);
+  let run;
+  for (let i = 0; i < 50; i++) {
+    run = (await a.get(`/api/monitoring/runs?pipelineId=${p.body.pipeline.id}`)).body.runs[0];
+    if (run && run.status !== 'running') break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(run.status, 'failed');
+  assert.equal(run.errorStage, 'transform');
+  assert.equal(run.errorStep, 0);
+  const detail = (await a.get(`/api/monitoring/runs/${run.id}`)).body;
+  const levels = detail.events.map((e) => `${e.level}:${e.stage}`);
+  assert.deepEqual(levels.slice(0, 3), ['info:run', 'info:extract', 'info:extract']);
+  assert.ok(levels.includes('error:transform'));
+  assert.equal(detail.queries.length, 1, 'the extraction query is linked to the run');
+  assert.ok(detail.run.definition.steps.length === 1, 'definition snapshot stored');
+  // viewers cannot see monitoring
+  const { c } = await makeUser('monviewer', 'بیننده');
+  assert.equal((await c.get('/api/monitoring/overview')).status, 403);
+  assert.equal((await a.get('/api/monitoring/overview')).status, 200);
+});

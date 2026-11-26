@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { reqMeta } from '../lib/monitor.js';
 import { one, all, run } from '../store.js';
 import { badRequest, forbidden, parseJSON } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
@@ -54,7 +55,7 @@ function validate(b, user) {
 
 async function sampleColumns(ds, user) {
   try {
-    const r = await executeDataset(ds, {}, user, { useCache: false });
+    const r = await executeDataset(ds, {}, user, { useCache: false, meta: { source: 'editor', userId: user?.id, username: user?.username } });
     return r.columns.map((c) => ({ name: c.name, type: c.type }));
   } catch {
     return null;
@@ -78,7 +79,7 @@ datasets.post('/preview', requirePerm('datasets.manage'), async (req, res) => {
   const b = req.body || {};
   const { params } = validate({ name: 'preview', ...b }, req.user);
   const ds = { id: 0, updated_at: Date.now(), connection_id: Number(b.connectionId), query: b.query, params, rls_filter: b.rlsFilter || null, cache_ttl: 0 };
-  res.json(await executeDataset(ds, b.values || {}, req.user, { useCache: false }));
+  res.json(await executeDataset(ds, b.values || {}, req.user, { useCache: false, meta: reqMeta(req, { source: 'editor' }) }));
 });
 
 datasets.post('/', requirePerm('datasets.manage'), async (req, res) => {
@@ -121,7 +122,7 @@ datasets.delete('/:id', requirePerm('datasets.manage'), (req, res) => {
 datasets.post('/:id/run', requirePerm('datasets.view'), async (req, res) => {
   const d = loadDataset(req.params.id);
   if (!canUseDataset(req.user, d)) throw forbidden();
-  res.json(await executeDataset(d, req.body?.values || {}, req.user, { useCache: false }));
+  res.json(await executeDataset(d, req.body?.values || {}, req.user, { useCache: false, meta: reqMeta(req, { source: 'dataset' }) }));
 });
 
 datasets.put('/:id/access', requirePerm('datasets.manage'), (req, res) => {

@@ -13,12 +13,42 @@ import { mongoConnector } from './mongodb.js';
 import { clickhouseConnector } from './clickhouse.js';
 import { restConnector } from './rest.js';
 import { SSH_FIELDS, throughTunnel, closeTunnel, takeTunnelError } from './tunnel.js';
+import { logQuery } from '../lib/monitor.js';
+
+const LIMIT_FIELDS = [
+  { name: 'queryTimeout', type: 'number', default: Math.round(config.queryTimeoutMs / 1000), group: 'limits' },
+  { name: 'maxRows', type: 'number', default: config.queryMaxRows, group: 'limits' },
+];
+
+/** In-memory load statistics per connection (since server start). */
+const connStats = new Map();
+export function getConnectionStats(id) {
+  const s = connStats.get(Number(id));
+  if (!s) return { queries: 0, errors: 0, avgMs: null, active: 0, lastQueryAt: null, lastError: null };
+  return { queries: s.queries, errors: s.errors, avgMs: s.queries ? Math.round(s.totalMs / s.queries) : null, active: s.active, lastQueryAt: s.lastQueryAt, lastError: s.lastError };
+}
+function track(id) {
+  if (typeof id !== 'number') return null;
+  const s = connStats.get(id) || { queries: 0, errors: 0, totalMs: 0, active: 0, lastQueryAt: null, lastError: null };
+  connStats.set(id, s);
+  s.active += 1;
+  const started = Date.now();
+  return (err) => {
+    s.active -= 1;
+    s.queries += 1;
+    s.totalMs += Date.now() - started;
+    s.lastQueryAt = new Date().toISOString();
+    if (err) { s.errors += 1; s.lastError = String(err.message || err).slice(0, 300); }
+  };
+}
 
 /** Driver registry. To add a database: implement the connector interface and register it here. */
 export const CONNECTORS = Object.fromEntries(
   [postgres, mysqlConnector, mssqlConnector, oracleConnector, mariadb, sqliteConnector, mongoConnector, clickhouseConnector, redshift, cockroach, timescale, restConnector]
     // Every host/port based driver can reach a remote server directly or through an SSH tunnel.
     .map((c) => (c.fields.some((f) => f.name === 'host') ? { ...c, fields: [...c.fields, ...SSH_FIELDS] } : c))
+    // Per-connection limits: a data warehouse usually needs longer timeouts than an OLTP database.
+    .map((c) => ({ ...c, fields: [...c.fields, ...LIMIT_FIELDS] }))
     .map((c) => [c.type, c]),
 );
 
@@ -44,6 +74,8 @@ export function normalizeConfig(type, input, previous = {}) {
     if (f.secret && (v === undefined || v === '' || v === '••••••')) v = previous[f.name]; // keep stored secret
     if (v === undefined || v === '') v = f.default ?? undefined;
     if (f.type === 'number' && v !== undefined) v = Number(v);
+    if (f.name === 'queryTimeout' && v !== undefined && !(v >= 1 && v <= 3600)) throw badRequest('زمان مجاز کوئری باید بین ۱ تا ۳۶۰۰ ثانیه باشد');
+    if (f.name === 'maxRows' && v !== undefined && !(v >= 1 && v <= 1000000)) throw badRequest('حداکثر سطر باید بین ۱ تا ۱٬۰۰۰٬۰۰۰ باشد');
     if (f.type === 'boolean') v = v === true || v === 'true';
     if (f.required && (v === undefined || v === '')) throw badRequest(`فیلد «${f.name}» الزامی است`);
     if (v !== undefined) out[f.name] = v;
@@ -88,15 +120,26 @@ export async function runQuery(conn, text, values = {}, overrides = {}) {
   const ctx = contextFor(conn, overrides);
   if (ctx.readOnly && c.language === 'sql') assertReadOnlySql(text);
   const started = Date.now();
+  const done = track(conn.id);
   try {
-    const cfg = await throughTunnel(decrypt(conn.config_enc), ctx.key);
+    const stored = decrypt(conn.config_enc);
+    // Connection-level limits apply unless the caller set its own (ETL extraction, editor preview).
+    if (!('timeoutMs' in overrides) && stored.queryTimeout) ctx.timeoutMs = stored.queryTimeout * 1000;
+    if (!('maxRows' in overrides) && stored.maxRows) ctx.maxRows = stored.maxRows;
+    const cfg = await throughTunnel(stored, ctx.key);
     const r = await c.query(cfg, text, values, ctx);
     const truncated = r.rows.length > ctx.maxRows;
     const rows = truncated ? r.rows.slice(0, ctx.maxRows) : r.rows;
     const columns = r.columns?.length ? r.columns : Object.keys(rows[0] || {}).map((name) => ({ name, type: 'text' }));
-    return { columns, rows, rowCount: rows.length, truncated, durationMs: Date.now() - started };
+    done?.();
+    const durationMs = Date.now() - started;
+    if (typeof conn.id === 'number') logQuery({ ...overrides.meta, connectionId: conn.id, status: 'ok', durationMs, rows: rows.length, truncated, sql: text, params: values });
+    return { columns, rows, rowCount: rows.length, truncated, durationMs };
   } catch (e) {
-    throw wrapError(e, ctx.key);
+    const err = wrapError(e, ctx.key);
+    done?.(err);
+    if (typeof conn.id === 'number') logQuery({ ...overrides.meta, connectionId: conn.id, status: 'error', durationMs: Date.now() - started, error: err.message, sql: text, params: values });
+    throw err;
   }
 }
 

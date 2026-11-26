@@ -129,6 +129,11 @@ export default function DashboardViewPage() {
         }
       } else if (m.type === 'setFilter' && m.payload?.key && view.manifest.filters.some((f) => f.key === m.payload.key)) {
         setFilters((f) => ({ ...f, [m.payload.key]: m.payload.value ?? null }));
+      } else if (m.type === 'clientError' && m.payload) {
+        // JavaScript error inside the dashboard: record it for monitoring (never blocks the viewer).
+        const p = m.payload;
+        post('/monitoring/client-errors', { dashboardId: Number(id), version: view.dashboard.version, type: String(p.type || 'error'), message: String(p.message || '').slice(0, 1000),
+          source: p.source ? String(p.source).slice(0, 300) : null, line: Number(p.line) || null, column: Number(p.column) || null, stack: p.stack ? String(p.stack).slice(0, 6000) : null }).catch(() => {});
       } else if (m.type === 'notify' && typeof m.payload?.message === 'string') {
         toast({ title: m.payload.message.slice(0, 200), variant: m.payload.level === 'error' ? 'error' : m.payload.level === 'success' ? 'success' : 'default' });
       }

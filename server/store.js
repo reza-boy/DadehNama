@@ -181,6 +181,80 @@ const migrations = [
    );
    CREATE INDEX idx_audit_created ON audit_log(id DESC);
    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  // 2: monitoring & troubleshooting
+  `CREATE TABLE run_events (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     run_id INTEGER NOT NULL REFERENCES pipeline_runs(id) ON DELETE CASCADE,
+     pipeline_id INTEGER NOT NULL,
+     ts TEXT NOT NULL,
+     level TEXT NOT NULL,
+     stage TEXT NOT NULL,
+     step INTEGER,
+     message TEXT NOT NULL,
+     data TEXT
+   );
+   CREATE INDEX idx_run_events_run ON run_events(run_id, id);
+   ALTER TABLE pipeline_runs ADD COLUMN definition TEXT;
+   ALTER TABLE pipeline_runs ADD COLUMN duration_ms INTEGER;
+   ALTER TABLE pipeline_runs ADD COLUMN error_stage TEXT;
+   ALTER TABLE pipeline_runs ADD COLUMN error_step INTEGER;
+   CREATE TABLE query_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     ts TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+     request_id TEXT,
+     connection_id INTEGER,
+     dataset_id INTEGER,
+     dashboard_id INTEGER,
+     dataset_key TEXT,
+     pipeline_id INTEGER,
+     run_id INTEGER,
+     user_id INTEGER,
+     username TEXT,
+     source TEXT NOT NULL,
+     status TEXT NOT NULL,
+     duration_ms INTEGER,
+     rows INTEGER,
+     truncated INTEGER NOT NULL DEFAULT 0,
+     error TEXT,
+     sql_text TEXT,
+     params TEXT
+   );
+   CREATE INDEX idx_query_log_ts ON query_log(id DESC);
+   CREATE INDEX idx_query_log_conn ON query_log(connection_id, id DESC);
+   CREATE INDEX idx_query_log_dash ON query_log(dashboard_id, id DESC);
+   CREATE INDEX idx_query_log_req ON query_log(request_id);
+   CREATE TABLE error_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     ts TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+     kind TEXT NOT NULL,
+     request_id TEXT,
+     method TEXT,
+     path TEXT,
+     status INTEGER,
+     user_id INTEGER,
+     username TEXT,
+     ip TEXT,
+     dashboard_id INTEGER,
+     message TEXT NOT NULL,
+     stack TEXT,
+     details TEXT
+   );
+   CREATE INDEX idx_error_log_ts ON error_log(id DESC);
+   CREATE INDEX idx_error_log_req ON error_log(request_id);
+   CREATE TABLE health_checks (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     ts TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+     connection_id INTEGER NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+     ok INTEGER NOT NULL,
+     latency_ms INTEGER,
+     version TEXT,
+     error TEXT,
+     trigger TEXT NOT NULL DEFAULT 'schedule'
+   );
+   CREATE INDEX idx_health_conn ON health_checks(connection_id, id DESC);`,
+  // 3: data engineers can use monitoring by default
+  `UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'monitoring.view')
+     WHERE name = 'مهندس داده' AND is_system = 1 AND permissions NOT LIKE '%monitoring.view%';`,
 ];
 
 export function migrate() {
@@ -217,6 +291,9 @@ export const run = (sql, ...p) => db.prepare(sql).run(...p);
 
 const DEFAULT_SETTINGS = {
   orgName: 'سامانه داشبورد سازمانی',
+  logRetentionDays: 30,
+  healthCheckMinutes: 5,
+  slowQueryMs: 3000,
   sessionHours: 12,
   passwordMinLength: 8,
   lockoutThreshold: 5,

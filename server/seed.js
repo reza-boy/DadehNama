@@ -120,9 +120,11 @@ export async function seed() {
 
   // System connections: internal warehouse (ETL target) + demo sales database
   if (!fs.existsSync(config.warehouseDb)) new DatabaseSync(config.warehouseDb).close();
+  // Older installs called it «انبار داده داخلی»; renamed so it is not confused with the organisation's data warehouse.
+  run("UPDATE connections SET name = 'انبار داده سامانه' WHERE is_system = 2 AND name IN ('انبار داده داخلی', 'پایگاه داده پلتفرم', 'انبار داده پلتفرم')");
   if (!one('SELECT id FROM connections WHERE is_system = 2')) {
     run('INSERT INTO connections (name, type, description, config_enc, read_only, is_system, last_test_status) VALUES (?, ?, ?, ?, 1, 2, ?)',
-      'انبار داده داخلی', 'sqlite', 'مقصد پیش‌فرض پایپ‌لاین‌های ETL؛ جدول‌های بارگذاری‌شده از اینجا به دیتاست تبدیل می‌شوند.', encrypt({ path: '@warehouse' }), 'ok');
+      'انبار داده سامانه', 'sqlite', 'مقصد پیش‌فرض پایپ‌لاین‌های ETL؛ جدول‌های بارگذاری‌شده از اینجا به دیتاست تبدیل می‌شوند.', encrypt({ path: '@warehouse' }), 'ok');
   }
   if (process.env.PRISM_DEMO !== 'off' && !one('SELECT id FROM connections WHERE is_system = 1')) {
     buildDemoDatabase();
@@ -196,10 +198,10 @@ function seedSamplePipeline(admin, connId) {
       { type: 'jalali', column: 'month_start', direction: 'to_jalali', target: 'jalali_month' },
       { type: 'sort', by: [{ column: 'month', dir: 'asc' }, { column: 'revenue', dir: 'desc' }] },
     ],
-    target: { table: 'sales_monthly_summary', mode: 'replace', keys: [], datasetName: 'خلاصه ماهانه فروش (انبار داده)' },
+    target: { table: 'sales_monthly_summary', mode: 'replace', keys: [], datasetName: 'خلاصه ماهانه فروش (انبار داده سامانه)' },
   };
   run('INSERT INTO pipelines (name, description, definition, schedule, enabled, created_by) VALUES (?, ?, ?, ?, 1, ?)',
-    'خلاصه ماهانه فروش', 'هر شب ساعت ۲ داده فروش را پاکسازی، به تفکیک ماه/منطقه/دسته تجمیع و در انبار داده بارگذاری می‌کند.', JSON.stringify(definition), '0 2 * * *', admin.id);
+    'خلاصه ماهانه فروش', 'هر شب ساعت ۲ داده فروش را پاکسازی، به تفکیک ماه/منطقه/دسته تجمیع و در انبار داده سامانه بارگذاری می‌کند.', JSON.stringify(definition), '0 2 * * *', admin.id);
 }
 
 export function ensureSeeded() {

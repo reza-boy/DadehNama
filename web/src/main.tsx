@@ -25,6 +25,8 @@ import AuditPage from '@/pages/Audit';
 import SettingsPage from '@/pages/Settings';
 import ProfilePage from '@/pages/Profile';
 import KitPage from '@/pages/Kit';
+import MonitoringPage from '@/pages/Monitoring';
+import MonitoringRunPage from '@/pages/MonitoringRun';
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { me, loading } = useAuth();
@@ -59,6 +61,8 @@ function App() {
         <Route path="etl/:id" element={<Guard perms={['etl.view']}><PipelineEditPage /></Guard>} />
         <Route path="admin/users" element={<Guard perms={['users.view']}><UsersPage /></Guard>} />
         <Route path="admin/roles" element={<Guard perms={['roles.view']}><RolesPage /></Guard>} />
+        <Route path="admin/monitoring" element={<Guard perms={['monitoring.view']}><MonitoringPage /></Guard>} />
+        <Route path="admin/monitoring/runs/:id" element={<Guard perms={['monitoring.view']}><MonitoringRunPage /></Guard>} />
         <Route path="admin/audit" element={<Guard perms={['audit.view']}><AuditPage /></Guard>} />
         <Route path="admin/settings" element={<Guard perms={['settings.manage']}><SettingsPage /></Guard>} />
         <Route path="profile" element={<ProfilePage />} />

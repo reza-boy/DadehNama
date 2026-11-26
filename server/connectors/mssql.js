@@ -1,6 +1,7 @@
 import sql from 'mssql';
 import { bindSql } from './params.js';
 import { groupSchema } from './postgres.js';
+import { writeRows } from './sqlwriter.js';
 
 const pools = new Map();
 
@@ -31,7 +32,7 @@ export const mssqlConnector = {
   family: 'sql',
   language: 'sql',
   bindStyle: 'at',
-  writable: false,
+  writable: true,
   fields: [
     { name: 'host', type: 'text', required: true, default: 'localhost' },
     { name: 'port', type: 'number', default: 1433 },
@@ -62,6 +63,27 @@ export const mssqlConnector = {
         ON tb.TABLE_SCHEMA = c.TABLE_SCHEMA AND tb.TABLE_NAME = c.TABLE_NAME
       ORDER BY c.TABLE_SCHEMA, c.TABLE_NAME, c.ORDINAL_POSITION`, {}, ctx);
     return groupSchema(r.rows.map((x) => ({ schema: x.s, table: x.t, column: x.c, type: x.d, view: /VIEW/.test(x.k) })));
+  },
+  /** ETL load target: runs the whole load in one transaction on a separate (non read-only) pool. */
+  async write(cfg, ctx, spec) {
+    const pool = await getPool(cfg, { ...ctx, key: `${ctx.key}:writer`, timeoutMs: 10 * 60 * 1000 });
+    const tx = new sql.Transaction(pool);
+    await tx.begin();
+    try {
+      const r = await writeRows('mssql', (text, params = []) => {
+        const req = new sql.Request(tx);
+        params.forEach((v, i) => req.input(`p${i + 1}`, v));
+        return req.query(text);
+      }, spec);
+      await tx.commit();
+      return r;
+    } catch (e) {
+      await tx.rollback().catch(() => {});
+      throw e;
+    } finally {
+      pools.delete(`${ctx.key}:writer`);
+      await pool.close().catch(() => {});
+    }
   },
   async dispose(key) {
     const p = pools.get(key);

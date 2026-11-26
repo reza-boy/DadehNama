@@ -29,6 +29,7 @@ export const PERMISSION_LABELS: Record<string, { label: string; hint: string }> 
   'users.manage': { label: 'مدیریت کاربران', hint: 'ساخت، ویرایش، غیرفعال‌سازی و بازنشانی رمز کاربران' },
   'roles.view': { label: 'مشاهده نقش‌ها', hint: 'دیدن نقش‌ها و مجوزهای آن‌ها' },
   'roles.manage': { label: 'مدیریت نقش‌ها', hint: 'ساخت و ویرایش نقش‌ها و ماتریس مجوز' },
+  'monitoring.view': { label: 'مانیتورینگ و عیب‌یابی', hint: 'دیدن لاگ پایپ‌لاین‌ها، کوئری‌ها، خطاها و سلامت پایگاه‌های داده و داشبوردها' },
   'audit.view': { label: 'گزارش رویدادها', hint: 'دیدن گزارش کامل فعالیت کاربران' },
   'settings.manage': { label: 'تنظیمات سامانه', hint: 'تغییر سیاست رمز، مدت نشست و نام سازمان' },
 };

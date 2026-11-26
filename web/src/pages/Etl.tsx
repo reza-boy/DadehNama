@@ -89,13 +89,13 @@ export default function EtlPage() {
 
   return (
     <>
-      <PageHeader title="پایپ‌لاین‌های ETL" description="داده را از هر منبعی استخراج کنید، با گام‌های بصری پاکسازی و تبدیل کنید و در انبار داده یا یک پایگاه داده مقصد بارگذاری کنید. خروجی هر پایپ‌لاین خودکار به دیتاست تبدیل می‌شود."
+      <PageHeader title="پایپ‌لاین‌های ETL" description="داده را از هر منبعی استخراج کنید، با گام‌های بصری پاکسازی و تبدیل کنید و در انبار داده سامانه یا یک پایگاه داده مقصد بارگذاری کنید. خروجی هر پایپ‌لاین خودکار به دیتاست تبدیل می‌شود."
         actions={can('etl.manage') && <Button onClick={() => nav('/etl/new')}><Plus className="size-4" />پایپ‌لاین جدید</Button>} />
       <Tabs defaultValue="pipelines" variant="underline">
         <TabsList className="mb-5">
           <TabsTrigger value="pipelines">پایپ‌لاین‌ها</TabsTrigger>
           <TabsTrigger value="files">فایل‌های منبع</TabsTrigger>
-          <TabsTrigger value="warehouse">انبار داده</TabsTrigger>
+          <TabsTrigger value="warehouse">انبار داده سامانه</TabsTrigger>
         </TabsList>
         <TabsContent value="pipelines">
           <ErrorBox error={pipelines.error} className="mb-4" />
@@ -123,8 +123,8 @@ export default function EtlPage() {
           </SectionCard>
         </TabsContent>
         <TabsContent value="warehouse">
-          <SectionCard title={<span className="flex items-center gap-2"><Warehouse className="size-4 text-brand" />انبار داده داخلی</span>} description="جدول‌هایی که پایپ‌لاین‌ها در انبار داده بارگذاری کرده‌اند. هر جدول از طریق یک دیتاست در اختیار داشبوردها قرار می‌گیرد.">
-            {(wh.data?.tables || []).length === 0 ? <p className="text-sm text-muted-foreground">انبار داده هنوز خالی است. یک پایپ‌لاین را اجرا کنید.</p> : (
+          <SectionCard title={<span className="flex items-center gap-2"><Warehouse className="size-4 text-brand" />انبار داده سامانه</span>} description="جدول‌هایی که پایپ‌لاین‌ها در انبار داده سامانه بارگذاری کرده‌اند. هر جدول از طریق یک دیتاست در اختیار داشبوردها قرار می‌گیرد.">
+            {(wh.data?.tables || []).length === 0 ? <p className="text-sm text-muted-foreground">انبار داده سامانه هنوز خالی است. یک پایپ‌لاین را اجرا کنید.</p> : (
               <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {wh.data.tables.map((t: any) => (
                   <li key={t.name} className="flex items-center gap-3 rounded-control border border-border p-3">

@@ -18,7 +18,8 @@ import { useToast } from '@/components/ui/toast';
 import { PageHeader, useAsync, ErrorBox, AccessEditor, LoadingBlock, type AccessEntry } from '@/components/app/common';
 
 type ConnType = { type: string; label: string; family: string; language: string; writable: boolean; fields: { name: string; type: string; required?: boolean; default?: any; secret: boolean; options?: string[]; group?: string }[] };
-type Conn = { id: number; name: string; type: string; label: string; description: string | null; readOnly: boolean; isSystem: boolean; systemKind: string | null; lastTestStatus: string | null; lastTestAt: string | null; datasetCount: number; config?: Record<string, any> };
+type Stats = { queries: number; errors: number; avgMs: number | null; active: number; cacheHits: number; coalesced: number; lastError: string | null };
+type Conn = { id: number; name: string; type: string; label: string; description: string | null; readOnly: boolean; isSystem: boolean; systemKind: string | null; lastTestStatus: string | null; lastTestAt: string | null; datasetCount: number; config?: Record<string, any>; stats?: Stats };
 
 const FIELD_LABELS: Record<string, string> = {
   host: 'میزبان (Host)', port: 'درگاه (Port)', database: 'نام پایگاه داده', user: 'نام کاربری', password: 'رمز عبور', ssl: 'اتصال رمزنگاری‌شده (SSL)',
@@ -27,6 +28,7 @@ const FIELD_LABELS: Record<string, string> = {
   authType: 'نوع احراز هویت', token: 'توکن / کلید API', headerName: 'نام هدر کلید', username: 'نام کاربری', headers: 'هدرهای اضافه (JSON)',
   sshEnabled: 'اتصال از طریق تونل SSH', sshHost: 'میزبان SSH (سرور واسط)', sshPort: 'درگاه SSH', sshUser: 'نام کاربری SSH',
   sshPassword: 'رمز عبور SSH', sshPrivateKey: 'کلید خصوصی SSH (PEM)', sshPassphrase: 'رمز کلید خصوصی',
+  queryTimeout: 'حداکثر زمان اجرای کوئری (ثانیه)', maxRows: 'حداکثر سطر هر نتیجه',
 };
 const FAMILY_LABELS: Record<string, string> = { sql: 'پایگاه داده رابطه‌ای', document: 'پایگاه داده سندی', api: 'سرویس وب' };
 
@@ -127,7 +129,7 @@ function ConnectionDialog({ open, onOpenChange, types, editing, onSaved }: { ope
           ) : (
             <>
               <div className="grid gap-4 sm:grid-cols-2">
-                {t.fields.filter((x) => x.group !== 'ssh').map(renderField)}
+                {t.fields.filter((x) => !x.group).map(renderField)}
               </div>
               {t.fields.some((x) => x.group === 'ssh') && (
                 <div className="space-y-4 rounded-control border border-border p-3">
@@ -143,6 +145,13 @@ function ConnectionDialog({ open, onOpenChange, types, editing, onSaved }: { ope
               )}
             </>
           )}
+          <div className="space-y-3 rounded-control border border-border p-3">
+            <div>
+              <p className="text-sm font-medium">محدودیت‌های اجرا</p>
+              <p className="text-xs text-muted-foreground">برای دیتاورهاوس معمولاً زمان بیشتری لازم است؛ این محدودیت‌ها از پایگاه داده در برابر کوئری‌های سنگین داشبوردها محافظت می‌کنند.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">{t.fields.filter((x) => x.group === 'limits').map(renderField)}</div>
+          </div>
           <div className="flex items-start justify-between gap-4 rounded-control border border-border p-3">
             <div>
               <p className="flex items-center gap-2 text-sm font-medium"><Lock className="size-4" />فقط‌خواندنی</p>
@@ -233,13 +242,24 @@ export default function ConnectionsPage() {
   const columns: Column<Conn>[] = [
     { key: 'name', header: 'نام', sortable: true, cell: (c) => (
       <div className="min-w-0">
-        <div className="flex items-center gap-2 font-medium">{c.name}{c.isSystem && <Badge variant="brand">{c.systemKind === 'warehouse' ? 'انبار داده' : 'نمونه'}</Badge>}</div>
+        <div className="flex items-center gap-2 font-medium">{c.name}{c.isSystem && <Badge variant="brand">{c.systemKind === 'warehouse' ? 'انبار داده سامانه' : 'نمونه'}</Badge>}</div>
         {c.description && <p className="max-w-md truncate text-xs text-muted-foreground">{c.description}</p>}
       </div>
     ) },
     { key: 'label', header: 'نوع', sortable: true, cell: (c) => <span dir="ltr">{c.label}</span> },
     { key: 'readOnly', header: 'حالت', cell: (c) => (c.readOnly ? <Badge variant="secondary">فقط‌خواندنی</Badge> : <Badge variant="warning">خواندن و نوشتن</Badge>) },
     { key: 'datasetCount', header: 'دیتاست', numeric: true, sortable: true, cell: (c) => fa(c.datasetCount) },
+    { key: 'stats', header: 'بار از زمان راه‌اندازی', cell: (c) => {
+      const s = c.stats;
+      if (!s || (!s.queries && !s.cacheHits && !s.coalesced)) return <span className="text-xs text-muted-foreground">بدون کوئری</span>;
+      const served = s.queries + s.cacheHits + s.coalesced;
+      return (
+        <span className="text-xs leading-5" title={s.lastError ? `آخرین خطا: ${s.lastError}` : undefined}>
+          {fa(s.queries)} کوئری · میانگین {fa(s.avgMs ?? 0)}ms
+          <span className="block text-muted-foreground">{fa(Math.round(((s.cacheHits + s.coalesced) / served) * 100))}٪ بدون مراجعه به پایگاه داده{s.errors ? ` · ${fa(s.errors)} خطا` : ''}</span>
+        </span>
+      );
+    } },
     { key: 'lastTestStatus', header: 'آخرین آزمون', cell: (c) => (c.lastTestStatus ? (
       <span className={cn('flex items-center gap-1 text-xs', c.lastTestStatus === 'ok' ? 'text-success' : 'text-destructive')}>
         {c.lastTestStatus === 'ok' ? <CheckCircle2 className="size-3.5" /> : <XCircle className="size-3.5" />}{c.lastTestAt ? relTime(c.lastTestAt) : c.lastTestStatus === 'ok' ? 'سالم' : 'خطا'}

@@ -1,10 +1,12 @@
 export class ApiError extends Error {
   status: number;
   details?: string[];
-  constructor(status: number, message: string, details?: string[]) {
+  requestId?: string;
+  constructor(status: number, message: string, details?: string[], requestId?: string) {
     super(message);
     this.status = status;
     this.details = details;
+    this.requestId = requestId;
   }
 }
 
@@ -34,7 +36,7 @@ export async function api<T = any>(path: string, opts: Opts = {}): Promise<T> {
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/auth/login')) onUnauthorized?.();
-    throw new ApiError(res.status, data?.error || `خطای ${res.status}`, data?.details);
+    throw new ApiError(res.status, data?.error || `خطای ${res.status}`, data?.details, data?.requestId || res.headers.get('X-Request-Id') || undefined);
   }
   return data as T;
 }

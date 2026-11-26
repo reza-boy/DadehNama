@@ -2,6 +2,7 @@ import { one } from '../store.js';
 import { badRequest, notFound, parseJSON } from '../lib/http.js';
 import { getConnector, loadConnection, runQuery } from '../connectors/index.js';
 import { extractParamNames } from '../connectors/params.js';
+import { logQuery } from '../lib/monitor.js';
 
 const cache = new Map();
 const CACHE_MAX = 500;
@@ -66,22 +67,55 @@ function applyRls(ds, conn, user, values) {
   return `SELECT * FROM (${ds.query.replace(/;\s*$/, '')}) prism_rls WHERE ${ds.rls_filter}`;
 }
 
-/** Execute a dataset for a user, with param validation, RLS and TTL caching. */
-export async function executeDataset(ds, input, user, { useCache = true } = {}) {
+/** Identical queries already running against the warehouse: later callers wait for the same result. */
+const inflight = new Map();
+const datasetStats = new Map();
+const bump = (connId, field) => {
+  const s = datasetStats.get(connId) || { cacheHits: 0, coalesced: 0 };
+  s[field] += 1;
+  datasetStats.set(connId, s);
+};
+export const getDatasetStats = (connId) => datasetStats.get(connId) || { cacheHits: 0, coalesced: 0 };
+
+/**
+ * Execute a dataset for a user, with param validation, RLS, TTL caching and request coalescing.
+ * Coalescing protects the source warehouse: when many viewers open the same dashboard at once,
+ * only one query per distinct (dataset, SQL after RLS, parameter values) reaches the database.
+ */
+export async function executeDataset(ds, input, user, { useCache = true, meta = {} } = {}) {
   const conn = loadConnection(ds.connection_id);
   const values = resolveParams(ds, input, user);
   const text = applyRls(ds, conn, user, values);
   const key = JSON.stringify([ds.id, ds.updated_at, conn.updated_at, text, values]);
-  const hit = useCache && ds.cache_ttl > 0 ? cache.get(key) : null;
-  if (hit && hit.expires > Date.now()) return { ...hit.result, cached: true };
+  const logMeta = { ...meta, datasetId: ds.id || null, userId: meta.userId ?? user?.id ?? null, username: meta.username ?? user?.username ?? null };
+  if (useCache) {
+    const hit = ds.cache_ttl > 0 ? cache.get(key) : null;
+    if (hit && hit.expires > Date.now()) {
+      bump(conn.id, 'cacheHits');
+      logQuery({ ...logMeta, connectionId: conn.id, status: 'cached', durationMs: 0, rows: hit.result.rowCount, params: values });
+      return { ...hit.result, cached: true };
+    }
+    if (inflight.has(key)) {
+      bump(conn.id, 'coalesced');
+      const shared = await inflight.get(key);
+      logQuery({ ...logMeta, connectionId: conn.id, status: 'coalesced', durationMs: shared.durationMs, rows: shared.rowCount, params: values });
+      return { ...shared, cached: false, coalesced: true };
+    }
+  }
   const paramTypes = Object.fromEntries(ds.params.map((p) => [p.name, p.type || 'text']));
   for (const name of Object.keys(values)) if (name.startsWith('user.')) paramTypes[name] = 'text';
-  const result = await runQuery(conn, text, values, { paramTypes });
-  if (ds.cache_ttl > 0) {
-    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
-    cache.set(key, { result, expires: Date.now() + ds.cache_ttl * 1000 });
+  const pending = runQuery(conn, text, values, { paramTypes, meta: logMeta });
+  if (useCache) inflight.set(key, pending);
+  try {
+    const result = await pending;
+    if (ds.cache_ttl > 0) {
+      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
+      cache.set(key, { result, expires: Date.now() + ds.cache_ttl * 1000 });
+    }
+    return { ...result, cached: false };
+  } finally {
+    if (inflight.get(key) === pending) inflight.delete(key);
   }
-  return { ...result, cached: false };
 }
 
 export function invalidateDatasetCache() {

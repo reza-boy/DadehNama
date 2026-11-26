@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ArrowUp, ArrowDown, Trash2, Plus, Play, Save, Eye, EyeOff, FlaskConical, ScrollText, CircleDot } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { get, post, patch, del } from '@/lib/api';
@@ -52,8 +52,42 @@ function Rows<T extends Record<string, any>>({ value, onChange, blank, render, a
   );
 }
 
+
+const QUOTE: Record<string, (id: string) => string> = {
+  mssql: (id) => `[${id.replace(/]/g, ']]')}]`,
+  mysql: (id) => '`' + id.replace(/`/g, '``') + '`',
+  mariadb: (id) => '`' + id.replace(/`/g, '``') + '`',
+};
+const quoteId = (type: string, id: string) => (QUOTE[type] || ((x: string) => `"${x.replace(/"/g, '""')}"`))(id);
+
+/** Pick a table or view from the source database instead of writing the query by hand. */
+function TablePicker({ conn, onPick }: { conn: any; onPick: (query: string) => void }) {
+  const [items, setItems] = React.useState<any[] | null>(null);
+  const [error, setError] = React.useState('');
+  React.useEffect(() => {
+    setItems(null); setError('');
+    if (!conn) return;
+    get(`/connections/${conn.id}/schema`).then((r) => setItems(r.schema.filter((t: any) => t.kind !== 'collection'))).catch((e) => setError(e.message));
+  }, [conn?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!conn) return null;
+  if (error) return <p className="text-xs text-destructive">ساختار پایگاه داده خوانده نشد: {error}</p>;
+  const views = (items || []).filter((t) => t.kind === 'view');
+  const tables = (items || []).filter((t) => t.kind !== 'view');
+  const opt = (t: any) => ({ value: JSON.stringify([t.schema, t.name]), label: `${t.kind === 'view' ? 'نما' : 'جدول'}: ${t.schema ? `${t.schema}.` : ''}${t.name} (${fa(t.columns.length)} ستون)` });
+  return (
+    <Field label="انتخاب جدول یا نما (View)" hint="کل جدول/نما استخراج می‌شود؛ می‌توانید کوئری را بعداً ویرایش کنید.">
+      <Select aria-label="انتخاب جدول یا نما" value="" placeholder={items ? `${fa(views.length)} نما و ${fa(tables.length)} جدول — انتخاب کنید…` : 'در حال خواندن ساختار…'}
+        options={[...views.map(opt), ...tables.map(opt)]}
+        onChange={(e) => {
+          const [schema, name] = JSON.parse(e.target.value);
+          onPick(`SELECT * FROM ${schema ? `${quoteId(conn.type, schema)}.` : ''}${quoteId(conn.type, name)}`);
+        }} />
+    </Field>
+  );
+}
+
 function SourceEditor({ value, onChange, lookups, allowIncremental, onFileUploaded }: { value: Source; onChange: (s: Source) => void; lookups: any; allowIncremental?: boolean; onFileUploaded?: () => void }) {
-  const kinds = [{ value: 'connection', label: 'کوئری روی یک اتصال' }, { value: 'file', label: 'فایل CSV / Excel / JSON' }, { value: 'table', label: 'جدول انبار داده' }, { value: 'dataset', label: 'یک دیتاست موجود' }];
+  const kinds = [{ value: 'connection', label: 'کوئری روی یک اتصال' }, { value: 'file', label: 'فایل CSV / Excel / JSON' }, { value: 'table', label: 'جدول انبار داده سامانه' }, { value: 'dataset', label: 'یک دیتاست موجود' }];
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
@@ -67,9 +101,10 @@ function SourceEditor({ value, onChange, lookups, allowIncremental, onFileUpload
             </div>
           </Field>
         )}
-        {value.kind === 'table' && <Field label="جدول"><Select aria-label="جدول انبار داده" value={value.table || ''} placeholder="انتخاب جدول" onChange={(e) => onChange({ ...value, table: e.target.value })} options={lookups.tables.map((t: any) => ({ value: t.name, label: `${t.name} (${fa(t.rows)} سطر)` }))} /></Field>}
+        {value.kind === 'table' && <Field label="جدول"><Select aria-label="جدول انبار داده سامانه" value={value.table || ''} placeholder="انتخاب جدول" onChange={(e) => onChange({ ...value, table: e.target.value })} options={lookups.tables.map((t: any) => ({ value: t.name, label: `${t.name} (${fa(t.rows)} سطر)` }))} /></Field>}
         {value.kind === 'dataset' && <Field label="دیتاست"><Select aria-label="دیتاست منبع" value={String(value.datasetId || '')} placeholder="انتخاب دیتاست" onChange={(e) => onChange({ ...value, datasetId: Number(e.target.value) })} options={lookups.datasets.map((d: any) => ({ value: String(d.id), label: d.name }))} /></Field>}
       </div>
+      {value.kind === 'connection' && value.connectionId && <TablePicker conn={lookups.connections.find((c: any) => c.id === value.connectionId)} onPick={(q) => onChange({ ...value, query: q })} />}
       {value.kind === 'connection' && (
         <>
           <Field label="کوئری استخراج" hint={allowIncremental ? <>برای بارگذاری افزایشی از <code dir="ltr">{'{{watermark}}'}</code> استفاده کنید؛ مقدار آن بیشترین مقدار ستون نشانگر در اجرای قبلی است.</> : undefined}>
@@ -199,6 +234,8 @@ function StepForm({ step, set, lookups }: { step: Step; set: (p: Partial<Step>) 
 }
 
 function RunsPanel({ pipelineId, refreshKey }: { pipelineId: number; refreshKey: number }) {
+  const { can } = useAuth();
+  const nav = useNavigate();
   const runs = useAsync((s) => get(`/etl/pipelines/${pipelineId}/runs`, s), [pipelineId, refreshKey]);
   const [log, setLog] = React.useState<any>(null);
   React.useEffect(() => {
@@ -216,7 +253,9 @@ function RunsPanel({ pipelineId, refreshKey }: { pipelineId: number; refreshKey:
               <span className="text-xs text-muted-foreground">{TRIGGER_LABELS[r.trigger] || r.trigger}{r.attempt > 1 && ` · تلاش ${fa(r.attempt)}`}</span>
               <span className="text-xs text-muted-foreground">{faDateTime(r.startedAt)}</span>
               <span className="ms-auto text-xs">{r.rowsLoaded != null ? `${fa(r.rowsExtracted ?? 0)} ← ${fa(r.rowsLoaded)} سطر` : r.error ? <span className="text-destructive">{r.error.slice(0, 60)}</span> : ''}</span>
-              <Button size="sm" variant="ghost" onClick={async () => setLog((await get(`/etl/runs/${r.id}`)).run)}><ScrollText className="size-4" />گزارش</Button>
+              {can('monitoring.view')
+                ? <Button size="sm" variant="ghost" onClick={() => nav(`/admin/monitoring/runs/${r.id}`)}><ScrollText className="size-4" />لاگ کامل</Button>
+                : <Button size="sm" variant="ghost" onClick={async () => setLog((await get(`/etl/runs/${r.id}`)).run)}><ScrollText className="size-4" />گزارش</Button>}
             </li>
           ))}
         </ul>
@@ -253,7 +292,17 @@ export default function PipelineEditPage() {
   }, []);
   const lookups = lookupsReq.data || { connections: [], files: [], tables: [], datasets: [], pipelines: [] };
   const [meta, setMeta] = React.useState({ name: '', description: '', schedule: '', enabled: true, retries: 0, dependsOn: [] as number[] });
-  const [def, setDef] = React.useState<Def>(NEW_DEF);
+  React.useEffect(() => {
+    const id = Number(new URLSearchParams(location.search).get('fromDataset'));
+    const ds = id && lookups.datasets.find((d: any) => d.id === id);
+    if (ds && isNew && !meta.name) setMeta((m) => ({ ...m, name: `انتقال «${ds.name}» به جدول` }));
+  }, [lookups.datasets]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [sp] = useSearchParams();
+  // "Move to table" shortcut from a dataset: start with that dataset as the source.
+  const [def, setDef] = React.useState<Def>(() => {
+    const fromDataset = Number(sp.get('fromDataset'));
+    return fromDataset ? { ...NEW_DEF, source: { kind: 'dataset', datasetId: fromDataset } } : NEW_DEF;
+  });
   const [preview, setPreview] = React.useState<any>(null);
   const [stage, setStage] = React.useState(0);
   const [busy, setBusy] = React.useState<'' | 'preview' | 'save' | 'run'>('');
@@ -270,7 +319,7 @@ export default function PipelineEditPage() {
   }, [existing.data]);
 
   const columns = preview ? [...new Set(preview.stages.flatMap((s: any) => s.columns.map((c: any) => c.name)))] as string[] : [];
-  const writable = lookups.connections.filter((c: any) => c.systemKind === 'warehouse' || (!c.readOnly && ['postgres', 'mysql', 'mariadb', 'sqlite', 'redshift', 'cockroachdb', 'timescaledb'].includes(c.type)));
+  const writable = lookups.connections.filter((c: any) => c.systemKind === 'warehouse' || (!c.readOnly && ['postgres', 'mysql', 'mariadb', 'sqlite', 'redshift', 'cockroachdb', 'timescaledb', 'mssql'].includes(c.type)));
   const setStep = (i: number, p: Partial<Step>) => setDef({ ...def, steps: def.steps.map((s, j) => (j === i ? { ...s, ...p } : s)) });
   const move = (i: number, d: number) => { const s = [...def.steps]; [s[i], s[i + d]] = [s[i + d], s[i]]; setDef({ ...def, steps: s }); };
 
@@ -347,7 +396,7 @@ export default function PipelineEditPage() {
           <SectionCard title={<span className="flex items-center gap-2"><CircleDot className="size-4 text-brand" />۳. مقصد (Load)</span>}>
             <div className="grid gap-4 md:grid-cols-2">
               <Field label="پایگاه داده مقصد"><Select aria-label="پایگاه داده مقصد" value={String(def.target.connectionId || '')} onChange={(e) => setDef({ ...def, target: { ...def.target, connectionId: e.target.value ? Number(e.target.value) : null } })}
-                options={[{ value: '', label: 'انبار داده داخلی (پیش‌فرض)' }, ...writable.filter((c: any) => c.systemKind !== 'warehouse').map((c: any) => ({ value: String(c.id), label: `${c.name} · ${c.label}` }))]} /></Field>
+                options={[{ value: '', label: 'انبار داده سامانه (پیش‌فرض)' }, ...writable.filter((c: any) => c.systemKind !== 'warehouse').map((c: any) => ({ value: String(c.id), label: `${c.name} · ${c.label}` }))]} /></Field>
               <Field label="نام جدول مقصد" hint="فقط حروف لاتین، عدد و _"><Input dir="ltr" value={def.target.table} onChange={(e) => setDef({ ...def, target: { ...def.target, table: e.target.value } })} placeholder="sales_summary" /></Field>
               <Field label="حالت بارگذاری"><Select aria-label="حالت بارگذاری" value={def.target.mode} onChange={(e) => setDef({ ...def, target: { ...def.target, mode: e.target.value as any } })}
                 options={[{ value: 'replace', label: 'جایگزینی کامل جدول' }, { value: 'append', label: 'افزودن به انتها' }, { value: 'upsert', label: 'درج یا به‌روزرسانی بر اساس کلید (Upsert)' }]} /></Field>

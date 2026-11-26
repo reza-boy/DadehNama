@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
+import { reqMeta } from '../lib/monitor.js';
 import multer from 'multer';
 import { config } from '../config.js';
 import { one, all, run, tx } from '../store.js';
@@ -295,6 +296,6 @@ dashboards.post('/:id/data', requirePerm('dashboards.view'), async (req, res) =>
   // Only forward values for parameters the dataset declares.
   const input = req.body?.params || {};
   const params = Object.fromEntries(ds.params.filter((p) => p.name in input).map((p) => [p.name, input[p.name]]));
-  const r = await executeDataset(ds, params, req.user);
+  const r = await executeDataset(ds, params, req.user, { meta: reqMeta(req, { source: 'dashboard', dashboardId: d.id, datasetKey: key }) });
   res.json({ columns: r.columns, rows: r.rows, rowCount: r.rowCount, truncated: r.truncated, cached: r.cached, durationMs: r.durationMs });
 });

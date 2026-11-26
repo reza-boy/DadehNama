@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Play, Plus, Trash2, Wand2, Save, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Play, Plus, Trash2, Wand2, Save, ShieldCheck, DatabaseZap } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { get, post, patch, del } from '@/lib/api';
 import { fa } from '@/lib/utils';
@@ -87,6 +87,7 @@ export default function DatasetEditPage() {
         description={d?.sourcePipelineId ? 'این دیتاست خروجی یک پایپ‌لاین ETL است و با هر اجرای موفق به‌روز می‌شود.' : 'کوئری را بنویسید، با مقادیر نمونه اجرا کنید و ذخیره کنید.'}
         actions={manage && <>
           <Button onClick={save} disabled={!!busy || !f.name || !f.connectionId || !f.query}><Save className="size-4" />{busy === 'save' ? 'در حال ذخیره…' : 'ذخیره دیتاست'}</Button>
+          {!isNew && can('etl.manage') && <Button variant="outline" title="ساخت پایپ‌لاینی که داده این دیتاست را در یک جدول پایگاه داده بارگذاری کند" onClick={() => nav(`/etl/new?fromDataset=${id}`)}><DatabaseZap className="size-4" />انتقال به جدول</Button>}
           {!isNew && <Button variant="ghost" onClick={() => setConfirmDel(true)}><Trash2 className="size-4" />حذف</Button>}
         </>}
       />

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, LayoutGrid, Database, Table2, Workflow, Users, ShieldCheck, ScrollText, Settings, BookOpen,
-  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown,
+  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity,
 } from 'lucide-react';
 import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
     { to: '/etl', label: 'پایپ‌لاین‌های ETL', icon: Workflow, perms: ['etl.view'] },
   ] },
   { title: 'مدیریت', items: [
+    { to: '/admin/monitoring', label: 'مانیتورینگ و عیب‌یابی', icon: Activity, perms: ['monitoring.view'] },
     { to: '/admin/users', label: 'کاربران', icon: Users, perms: ['users.view'] },
     { to: '/admin/roles', label: 'نقش‌ها و مجوزها', icon: ShieldCheck, perms: ['roles.view'] },
     { to: '/admin/audit', label: 'گزارش رویدادها', icon: ScrollText, perms: ['audit.view'] },

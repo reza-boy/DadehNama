@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { reqMeta } from '../lib/monitor.js';
+import { checkConnection } from '../lib/health.js';
 import { one, all, run } from '../store.js';
 import { badRequest, notFound, forbidden } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
@@ -6,10 +8,10 @@ import { encrypt, decrypt } from '../lib/crypto.js';
 import { requirePerm, requireAnyPerm, can } from '../auth/session.js';
 import { accessLevel, accessEntries, setAccessEntries } from '../auth/access.js';
 import {
-  describeConnectors, getConnector, normalizeConfig, maskConfig, testConnection, connectionSchema,
+  describeConnectors, getConnector, normalizeConfig, maskConfig, testConnection, connectionSchema, getConnectionStats,
   runQuery, disposeConnection, loadConnection,
 } from '../connectors/index.js';
-import { invalidateDatasetCache } from '../datasets/service.js';
+import { invalidateDatasetCache, getDatasetStats } from '../datasets/service.js';
 
 export const connections = Router();
 
@@ -23,6 +25,7 @@ function serialize(c, withConfig = false) {
     readOnly: !!c.read_only, isSystem: !!c.is_system, systemKind: c.is_system === 2 ? 'warehouse' : c.is_system === 1 ? 'demo' : null,
     lastTestStatus: c.last_test_status, lastTestAt: c.last_test_at, createdAt: c.created_at, updatedAt: c.updated_at,
     datasetCount: one('SELECT COUNT(*) n FROM datasets WHERE connection_id = ?', c.id).n,
+    stats: { ...getConnectionStats(c.id), ...getDatasetStats(c.id) },
     config: withConfig ? maskConfig(c.type, decrypt(c.config_enc)) : undefined,
   };
 }
@@ -67,7 +70,7 @@ connections.patch('/:id', requirePerm('connections.manage'), async (req, res) =>
     if (c.is_system) throw badRequest('تنظیمات اتصال سیستمی قابل تغییر نیست');
     configEnc = encrypt(normalizeConfig(c.type, b.config, decrypt(c.config_enc)));
   }
-  if (c.is_system === 2 && b.readOnly === false) throw badRequest('انبار داده داخلی همیشه برای کوئری فقط‌خواندنی است');
+  if (c.is_system === 2 && b.readOnly === false) throw badRequest('انبار داده سامانه همیشه برای کوئری فقط‌خواندنی است');
   await disposeConnection(c);
   run("UPDATE connections SET name = ?, description = ?, config_enc = ?, read_only = ?, updated_at = datetime('now') WHERE id = ?",
     b.name ? String(b.name).trim() : c.name, b.description !== undefined ? b.description : c.description, configEnc,
@@ -92,9 +95,7 @@ connections.delete('/:id', requirePerm('connections.manage'), async (req, res) =
 
 connections.post('/:id/test', requirePerm('connections.view'), async (req, res) => {
   const c = loadConnection(req.params.id);
-  const t = await testConnection(c.type, decrypt(c.config_enc));
-  run("UPDATE connections SET last_test_status = ?, last_test_at = datetime('now') WHERE id = ?", t.ok ? 'ok' : 'error', c.id);
-  res.json(t);
+  res.json(await checkConnection(c, 'manual'));
 });
 
 connections.get('/:id/schema', requireAnyPerm('connections.view', 'datasets.manage', 'etl.manage'), async (req, res) => {
@@ -108,7 +109,7 @@ connections.post('/:id/query', requireAnyPerm('datasets.manage', 'etl.manage'), 
   const c = loadConnection(req.params.id);
   if (!canUseConnection(req.user, c)) throw forbidden('به این اتصال دسترسی ندارید');
   const { query, values } = req.body || {};
-  const r = await runQuery(c, String(query || ''), values || {}, { maxRows: 1000 });
+  const r = await runQuery(c, String(query || ''), values || {}, { maxRows: 1000, meta: reqMeta(req, { source: 'console' }) });
   audit(req, 'connection.query', 'connection', c.id, { query: String(query).slice(0, 500), rows: r.rowCount });
   res.json(r);
 });

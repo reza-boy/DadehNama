@@ -76,6 +76,25 @@
         emit('theme', m.payload);
       }
     });
+    // Report JavaScript errors to the platform so admins can trace broken dashboards (max 20 per page load).
+    var reported = 0;
+    var reportError = function (payload) {
+      if (reported >= 20) return;
+      reported += 1;
+      try { send('clientError', payload); } catch (e) { /* ignore */ }
+    };
+    global.addEventListener('error', function (ev) {
+      var t = ev.target;
+      if (t && t !== global && (t.src || t.href)) {
+        reportError({ type: 'resource', message: 'بارگذاری فایل ناموفق بود: ' + (t.src || t.href), source: t.src || t.href });
+        return;
+      }
+      reportError({ type: 'error', message: ev.message || String(ev.error), source: ev.filename, line: ev.lineno, column: ev.colno, stack: ev.error && ev.error.stack });
+    }, true);
+    global.addEventListener('unhandledrejection', function (ev) {
+      var r = ev.reason;
+      reportError({ type: 'unhandledrejection', message: (r && r.message) || String(r), stack: r && r.stack });
+    });
     var announce = function () { send('ready', { sdk: VERSION }); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', announce); else announce();
   } else {

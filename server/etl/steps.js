@@ -209,13 +209,16 @@ export async function applySteps(rows, steps, helpers, onStep) {
     if (!fn) throw badRequest(`نوع گام ناشناخته: ${step.type}`);
     const started = Date.now();
     const before = current.length;
+    onStep?.({ phase: 'start', index: i, type: step.type, rowsIn: before, rows: current });
     try {
       current = await fn(current, step, helpers);
     } catch (e) {
       e.message = `گام ${i + 1} (${step.type}): ${e.message}`;
+      e.stepIndex = i;
+      e.stepType = step.type;
       throw e;
     }
-    onStep?.({ index: i, type: step.type, rowsIn: before, rowsOut: current.length, ms: Date.now() - started, rows: current });
+    onStep?.({ phase: 'done', index: i, type: step.type, rowsIn: before, rowsOut: current.length, ms: Date.now() - started, rows: current });
   }
   return current;
 }

@@ -55,7 +55,9 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
         aria-describedby={description ? descId : undefined}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          "w-full max-w-md rounded-surface border-line border-border bg-popover p-5 text-popover-foreground shadow-overlay",
+          "w-full rounded-surface border-line border-border bg-popover p-5 text-popover-foreground shadow-overlay",
+          // cn() does not merge Tailwind classes: only apply the default width when the caller sets none.
+          !/(^|\s)max-w-/.test(className || "") && "max-w-md",
           "animate-fade-up [animation-duration:250ms]",
           className,
         )}

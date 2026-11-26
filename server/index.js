@@ -8,6 +8,7 @@ import { config } from './config.js';
 import { migrate } from './store.js';
 import { seed, sampleDashboardZip } from './seed.js';
 import { HttpError } from './lib/http.js';
+import { requestId, logError, pruneLogs } from './lib/monitor.js';
 import { authenticate } from './auth/session.js';
 import { hostedHandler } from './hosting/serve.js';
 import { startScheduler } from './etl/runner.js';
@@ -19,6 +20,8 @@ import { datasets } from './routes/datasets.js';
 import { dashboards } from './routes/dashboards.js';
 import { etl } from './routes/etl.js';
 import { system } from './routes/system.js';
+import { monitoring, clientErrors } from './routes/monitoring.js';
+import { startHealthChecks } from './lib/health.js';
 
 const nm = (...p) => path.join(config.root, 'node_modules', ...p);
 
@@ -76,6 +79,7 @@ export async function createApp() {
   }));
 
   const api = express.Router();
+  api.use(requestId);
   api.use(express.json({ limit: '5mb' }));
   api.use(cookieParser());
   api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
@@ -89,6 +93,8 @@ export async function createApp() {
   api.use('/dashboards', dashboards);
   api.use('/etl', etl);
   api.use('/system', system);
+  api.use('/monitoring/client-errors', clientErrors);
+  api.use('/monitoring', monitoring);
 
   // Builder kit: documentation, SDK and a sample dashboard package
   api.get('/kit/docs/:name', (req, res) => {
@@ -116,8 +122,11 @@ export async function createApp() {
     if (err?.type === 'entity.parse.failed') err = new HttpError(400, 'بدنه درخواست JSON معتبر نیست');
     if (err?.code === 'LIMIT_FILE_SIZE') err = new HttpError(413, 'حجم فایل بیش از حد مجاز است');
     const status = err instanceof HttpError ? err.status : 500;
-    if (status >= 500) console.error(`[prism] ${req.method} ${req.originalUrl}`, err);
-    res.status(status).json({ error: status >= 500 ? 'خطای داخلی سرور' : err.message, details: err.details });
+    if (status >= 500) {
+      console.error(`[prism] ${req.id || '-'} ${req.method} ${req.originalUrl}`, err);
+      logError({ kind: 'server', requestId: req.id, method: req.method, path: req.originalUrl.slice(0, 500), status, userId: req.user?.id, username: req.user?.username, ip: req.ip, message: err?.message || String(err), stack: err?.stack });
+    }
+    res.status(status).json({ error: status >= 500 ? 'خطای داخلی سرور' : err.message, details: err.details, requestId: req.id });
   });
   return app;
 }
@@ -125,5 +134,9 @@ export async function createApp() {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const app = await createApp();
   if (config.enableScheduler) startScheduler();
+  if (process.env.PRISM_HEALTH_CHECKS !== 'off') startHealthChecks();
+  // Log retention: prune once at start and then daily.
+  try { pruneLogs(); } catch (e) { console.error('[prism] log prune failed', e.message); }
+  setInterval(() => { try { pruneLogs(); } catch (e) { console.error('[prism] log prune failed', e.message); } }, 24 * 3600 * 1000).unref();
   app.listen(config.port, config.host, () => console.log(`[prism] listening on http://${config.host}:${config.port}`));
 }

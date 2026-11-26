@@ -39,7 +39,7 @@ export function useAsync<T>(fn: (signal: AbortSignal) => Promise<T>, deps: React
   return { ...state, reload, setData: (d: T) => setState((s) => ({ ...s, data: d })) };
 }
 
-export function ErrorBox({ error, className }: { error: { message: string; details?: string[] } | null | undefined; className?: string }) {
+export function ErrorBox({ error, className }: { error: { message: string; details?: string[]; requestId?: string } | null | undefined; className?: string }) {
   if (!error) return null;
   return (
     <div role="alert" className={cn('flex gap-3 rounded-control border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive', className)}>
@@ -47,6 +47,7 @@ export function ErrorBox({ error, className }: { error: { message: string; detai
       <div className="space-y-1">
         <p>{error.message}</p>
         {error.details?.length ? <ul className="list-disc ps-5 text-xs">{error.details.map((d) => <li key={d}>{d}</li>)}</ul> : null}
+        {error.requestId && <p className="text-xs opacity-80">کد پیگیری: <code dir="ltr" className="select-all">{error.requestId}</code> — این کد را به پشتیبانی بدهید تا جزئیات خطا در بخش مانیتورینگ پیدا شود.</p>}
       </div>
     </div>
   );
