@@ -442,3 +442,29 @@ test('groups: three-level tree, required on users, inherited section visibility,
   // non-managers cannot administer groups
   assert.equal((await sales.get('/api/groups')).status, 403);
 });
+
+test('roles: preset intermediate roles exist; no privilege escalation through users or roles', async () => {
+  const a = await adminClient();
+  const roles = (await a.get('/api/roles')).body.roles;
+  for (const n of ['مدیر عملیات', 'مدیر کاربران و دسترسی‌ها', 'تاییدکننده انتشار', 'پشتیبان فنی']) assert.ok(roles.some((r) => r.name === n), n);
+  const admin = roles.find((r) => r.isAdmin);
+  const { c: um, id: umId } = await makeUser('user_manager', 'مدیر کاربران و دسترسی‌ها');
+  const viewerRole = roles.find((r) => r.name === 'بیننده');
+  // can create ordinary users…
+  const ok = await um.post('/api/users', { username: 'staff1', email: 's1@t.ir', fullName: 'کارمند', password: 'Passw0rd!x', roleIds: [viewerRole.id], groupId: (await um.get('/api/groups/options')).body.groups[0].id });
+  assert.equal(ok.status, 201, JSON.stringify(ok.body));
+  // …but cannot hand out the admin role, promote itself, reset the admin's password, or edit the admin
+  assert.equal((await um.post('/api/users', { username: 'evil', email: 'e@t.ir', fullName: 'x', password: 'Passw0rd!x', roleIds: [admin.id], groupId: 1 })).status, 403);
+  assert.equal((await um.patch(`/api/users/${umId}`, { roleIds: [admin.id] })).status, 403);
+  const adminUser = (await a.get('/api/users')).body.users.find((u) => u.username === 'admin');
+  assert.equal((await um.post(`/api/users/${adminUser.id}/reset-password`, {})).status, 403);
+  assert.equal((await um.patch(`/api/users/${adminUser.id}`, { fullName: 'x' })).status, 403);
+  // a role manager without settings.manage cannot create a role that includes it
+  const ops = roles.find((r) => r.name === 'مدیر عملیات');
+  const r = await a.post('/api/roles', { name: 'مدیر نقش‌ها (آزمایشی)', permissions: ['roles.view', 'roles.manage', 'users.view', 'users.manage', 'dashboards.view'] });
+  const { c: rm } = await makeUser('role_manager', 'مدیر نقش‌ها (آزمایشی)');
+  assert.equal((await rm.post('/api/roles', { name: 'x', permissions: ['settings.manage'] })).status, 403);
+  assert.equal((await rm.patch(`/api/roles/${ops.id}`, { name: 'y' })).status, 403);
+  assert.equal((await rm.post('/api/roles', { name: 'نقش مجاز', permissions: ['dashboards.view', 'users.view'] })).status, 201);
+  await a.del(`/api/roles/${r.body.role.id}`);
+});

@@ -21,5 +21,21 @@ export const DEFAULT_ROLES = [
     name: 'سازنده داشبورد', key: 'builder', description: 'آپلود داشبورد، اتصال به دیتاست و انتشار',
     permissions: ['dashboards.view', 'dashboards.upload', 'dashboards.bind', 'dashboards.publish', 'dashboards.delete', 'datasets.view', 'etl.view', 'studio.use'],
   },
+  {
+    name: 'مدیر عملیات', key: 'ops_admin', description: 'تقریباً همه کارهای مدیریتی، به‌جز تعریف نقش‌ها و تنظیمات سامانه',
+    permissions: ALL_PERMISSIONS.filter((p) => !['roles.manage', 'settings.manage', 'datasets.bypass_rls'].includes(p)),
+  },
+  {
+    name: 'مدیر کاربران و دسترسی‌ها', key: 'user_admin', description: 'ساخت و ویرایش کاربران، گروه‌های سازمانی و دسترسی دیدن بخش‌ها',
+    permissions: ['dashboards.view', 'users.view', 'users.manage', 'groups.manage', 'roles.view', 'audit.view'],
+  },
+  {
+    name: 'تاییدکننده انتشار', key: 'approver', description: 'بررسی و تایید درخواست‌های انتشار داشبورد',
+    permissions: ['dashboards.view', 'dashboards.approve', 'dashboards.publish', 'datasets.view', 'studio.use'],
+  },
+  {
+    name: 'پشتیبان فنی', key: 'support', description: 'مشاهده مانیتورینگ، لاگ‌ها و وضعیت اتصال‌ها و پایپ‌لاین‌ها (بدون تغییر)',
+    permissions: ['dashboards.view', 'monitoring.view', 'audit.view', 'connections.view', 'datasets.view', 'etl.view'],
+  },
   { name: 'بیننده', key: 'viewer', description: 'فقط مشاهده داشبوردهای منتشرشده و به‌اشتراک‌گذاشته‌شده', permissions: ['dashboards.view'] },
 ];

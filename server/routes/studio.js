@@ -4,7 +4,7 @@ import path from 'node:path';
 import { one, all, run, tx } from '../store.js';
 import { badRequest, forbidden, parseJSON } from '../lib/http.js';
 import { audit, notify } from '../lib/audit.js';
-import { requirePerm, can } from '../auth/session.js';
+import { requirePerm, requireAnyPerm, can } from '../auth/session.js';
 import { reqMeta } from '../lib/monitor.js';
 import { loadDataset, executeDataset } from '../datasets/service.js';
 import { canUseDataset } from './datasets.js';
@@ -18,7 +18,8 @@ import { generateDashboard, aiStatus } from '../ai/index.js';
  * publishing. Someone with dashboards.approve reviews and publishes it.
  */
 export const studio = Router();
-studio.use(requirePerm('studio.use'));
+studio.use(requireAnyPerm('studio.use', 'dashboards.approve'));
+const builder = requirePerm('studio.use');
 
 const keyOf = (datasetId) => `d${datasetId}`;
 const MAX_DATASETS = 12;
@@ -119,20 +120,20 @@ studio.get('/status', (req, res) => {
   res.json({ ai: aiStatus(), canApprove: can(req.user, 'dashboards.approve'), pending });
 });
 
-studio.get('/datasets', (req, res) => {
+studio.get('/datasets', builder, (req, res) => {
   const list = all('SELECT d.id, d.name, d.description, d.columns, c.name AS connection FROM datasets d LEFT JOIN connections c ON c.id = d.connection_id ORDER BY d.name')
     .filter((d) => canUseDataset(req.user, d))
     .map((d) => ({ id: d.id, name: d.name, description: d.description, connection: d.connection, columns: parseJSON(d.columns, []).map((c) => c.name) }));
   res.json({ datasets: list });
 });
 
-studio.get('/projects', (req, res) => {
+studio.get('/projects', builder, (req, res) => {
   const rows = all("SELECT * FROM dashboards WHERE origin = 'studio' AND owner_id = ? ORDER BY updated_at DESC", req.user.id);
   res.json({ projects: rows.map((d) => serialize(d, req.user)) });
 });
 
 // ---------------------------------------------------------------- build
-studio.post('/projects', async (req, res) => {
+studio.post('/projects', builder, async (req, res) => {
   const title = String(req.body?.title || '').trim().slice(0, 200);
   if (!title) throw badRequest('عنوان داشبورد را وارد کنید');
   const ids = cleanIds(req.body?.datasetIds);
@@ -156,7 +157,7 @@ studio.get('/projects/:id', (req, res) => {
   res.json(detail(d, req.user));
 });
 
-studio.post('/projects/:id/generate', async (req, res) => {
+studio.post('/projects/:id/generate', builder, async (req, res) => {
   const d = loadOwnStudio(req.user, req.params.id);
   const prompt = String(req.body?.prompt || '').trim().slice(0, 4000);
   if (!prompt) throw badRequest('بنویسید چه تغییری می‌خواهید');
@@ -168,7 +169,7 @@ studio.post('/projects/:id/generate', async (req, res) => {
   res.json({ ...detail(d, req.user), note: gen.note, newWarnings: warnings });
 });
 
-studio.put('/projects/:id/source', (req, res) => {
+studio.put('/projects/:id/source', builder, (req, res) => {
   const d = loadOwnStudio(req.user, req.params.id);
   const html = String(req.body?.html || '');
   if (!html.trim()) throw badRequest('کد داشبورد خالی است');
@@ -178,7 +179,7 @@ studio.put('/projects/:id/source', (req, res) => {
   res.json(detail(d, req.user));
 });
 
-studio.put('/projects/:id/datasets', async (req, res) => {
+studio.put('/projects/:id/datasets', builder, async (req, res) => {
   const d = loadOwnStudio(req.user, req.params.id);
   const ids = cleanIds(req.body?.datasetIds);
   await profileDatasets(ids, req); // access check
@@ -187,7 +188,7 @@ studio.put('/projects/:id/datasets', async (req, res) => {
   res.json(detail(d, req.user));
 });
 
-studio.post('/projects/:id/restore', (req, res) => {
+studio.post('/projects/:id/restore', builder, (req, res) => {
   const d = loadOwnStudio(req.user, req.params.id);
   const html = sourceOf(d, Number(req.body?.version));
   if (!html) throw badRequest('نسخه یافت نشد');
@@ -197,7 +198,7 @@ studio.post('/projects/:id/restore', (req, res) => {
 });
 
 // ---------------------------------------------------------------- review workflow
-studio.post('/projects/:id/submit', (req, res) => {
+studio.post('/projects/:id/submit', builder, (req, res) => {
   const d = loadOwnStudio(req.user, req.params.id);
   if (!d.current_version) throw badRequest('داشبورد هنوز نسخه‌ای ندارد');
   if (d.origin === 'studio' && d.published_version === d.current_version && d.status === 'published') throw badRequest('این نسخه قبلاً منتشر شده است؛ پس از تغییر دوباره ارسال کنید');
@@ -214,7 +215,7 @@ studio.post('/projects/:id/submit', (req, res) => {
   res.json(detail(d, req.user));
 });
 
-studio.post('/projects/:id/withdraw', (req, res) => {
+studio.post('/projects/:id/withdraw', builder, (req, res) => {
   const d = loadOwnStudio(req.user, req.params.id);
   run("UPDATE dashboards SET review_state = NULL, updated_at = datetime('now') WHERE id = ? AND review_state = 'pending'", d.id);
   logStep(d, req.user, 'withdraw', { version: d.current_version });

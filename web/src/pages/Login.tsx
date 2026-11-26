@@ -2,6 +2,10 @@ import * as React from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowLeft, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+
+/** Administrators start in the admin panel; everyone else in the user panel (their sections). */
+const ADMIN_LANDING = ['users.view', 'roles.view', 'groups.manage', 'settings.manage', 'monitoring.view', 'audit.view', 'connections.manage', 'datasets.manage', 'etl.manage', 'dashboards.approve'];
+export const landingFor = (perms: string[]) => (perms.some((p) => ADMIN_LANDING.includes(p)) ? '/admin' : '/');
 import { Button } from '@/components/ui/button';
 import { Input, Field } from '@/components/ui/input';
 import { ErrorBox } from '@/components/app/common';
@@ -16,7 +20,8 @@ export default function LoginPage() {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<Error | null>(null);
 
-  if (me) return <Navigate to={me.mustChangePassword ? '/change-password' : loc.state?.from || '/'} replace />;
+  const target = (perms: string[]) => (loc.state?.from && loc.state.from !== '/' ? loc.state.from : landingFor(perms));
+  if (me) return <Navigate to={me.mustChangePassword ? '/change-password' : target(me.permissions)} replace />;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,7 +29,7 @@ export default function LoginPage() {
     setError(null);
     try {
       const u = await login(form.login.trim(), form.password);
-      nav(u.mustChangePassword ? '/change-password' : loc.state?.from || '/', { replace: true });
+      nav(u.mustChangePassword ? '/change-password' : target(u.permissions), { replace: true });
     } catch (err) {
       setError(err as Error);
     } finally {

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, LayoutGrid, Database, Table2, Workflow, Users, ShieldCheck, ScrollText, Settings, BookOpen,
-  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity, Sparkles, FolderTree,
+  Menu, Bell, Sun, Moon, LogOut, UserRound, X, ChevronDown, Activity, Sparkles, FolderTree, Gauge, ClipboardCheck, Shield,
 } from 'lucide-react';
 import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
@@ -14,30 +14,52 @@ import { useAuth } from '@/lib/auth';
 import { get, post } from '@/lib/api';
 import { relTime } from '@/lib/format';
 
-type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; perms?: string[]; any?: boolean };
-const NAV: { title?: string; items: NavItem[] }[] = [
+type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; perms?: string[]; any?: boolean; end?: boolean };
+type NavSection = { title?: string; items: NavItem[] };
+
+/** User view: what people come to see and build. */
+const USER_NAV: NavSection[] = [
   { items: [
     { to: '/', label: 'میز کار', icon: LayoutDashboard },
-    { to: '/dashboards', label: 'داشبوردها', icon: LayoutGrid, perms: ['dashboards.view'] },
+    { to: '/dashboards', label: 'همه داشبوردها', icon: LayoutGrid, perms: ['dashboards.view'] },
+  ] },
+  { title: 'ساخت داشبورد', items: [
     { to: '/studio', label: 'استودیو داشبورد', icon: Sparkles, perms: ['studio.use'] },
+    { to: '/kit', label: 'راهنمای ساخت داشبورد', icon: BookOpen, perms: ['dashboards.upload', 'dashboards.bind', 'datasets.manage', 'studio.use'], any: true },
+  ] },
+];
+
+/** Admin view: operating the platform. Each item appears only with its permission. */
+const ADMIN_NAV: NavSection[] = [
+  { items: [
+    { to: '/admin', label: 'پیشخوان مدیریت', icon: Gauge, end: true },
+    { to: '/admin/reviews', label: 'صف تایید انتشار', icon: ClipboardCheck, perms: ['dashboards.approve'] },
   ] },
   { title: 'داده', items: [
     { to: '/connections', label: 'اتصال‌ها', icon: Database, perms: ['connections.view'] },
     { to: '/datasets', label: 'دیتاست‌ها', icon: Table2, perms: ['datasets.view'] },
     { to: '/etl', label: 'پایپ‌لاین‌های ETL', icon: Workflow, perms: ['etl.view'] },
   ] },
-  { title: 'مدیریت', items: [
-    { to: '/admin/monitoring', label: 'مانیتورینگ و عیب‌یابی', icon: Activity, perms: ['monitoring.view'] },
+  { title: 'کاربران و دسترسی', items: [
     { to: '/admin/users', label: 'کاربران', icon: Users, perms: ['users.view'] },
     { to: '/admin/groups', label: 'گروه‌ها و بخش‌ها', icon: FolderTree, perms: ['groups.manage'] },
     { to: '/admin/roles', label: 'نقش‌ها و مجوزها', icon: ShieldCheck, perms: ['roles.view'] },
+  ] },
+  { title: 'سامانه', items: [
+    { to: '/admin/monitoring', label: 'مانیتورینگ و عیب‌یابی', icon: Activity, perms: ['monitoring.view'] },
     { to: '/admin/audit', label: 'گزارش رویدادها', icon: ScrollText, perms: ['audit.view'] },
     { to: '/admin/settings', label: 'تنظیمات سامانه', icon: Settings, perms: ['settings.manage'] },
   ] },
-  { title: 'سازندگان', items: [
-    { to: '/kit', label: 'راهنمای ساخت داشبورد', icon: BookOpen, perms: ['dashboards.upload', 'dashboards.bind', 'datasets.manage'], any: true },
-  ] },
 ];
+
+const ADMIN_PREFIXES = ['/admin', '/connections', '/datasets', '/etl'];
+export const isAdminPath = (path: string) => ADMIN_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
+
+/** Admin items this user may open (empty = no admin panel for them). */
+export function useAdminItems() {
+  const { can, canAny } = useAuth();
+  return ADMIN_NAV.flatMap((g) => g.items).filter((i) => i.to !== '/admin' && (!i.perms || (i.any ? canAny(...i.perms) : can(...i.perms))));
+}
 
 function Brand({ orgName, appName, logoUrl }: { orgName: string; appName: string; logoUrl: string | null }) {
   return (
@@ -51,25 +73,42 @@ function Brand({ orgName, appName, logoUrl }: { orgName: string; appName: string
   );
 }
 
+/** Switch between the user view and the admin panel. */
+function ViewSwitch({ compact }: { compact?: boolean }) {
+  const loc = useLocation();
+  const nav = useNavigate();
+  const items = useAdminItems();
+  if (!items.length) return null;
+  const admin = isAdminPath(loc.pathname);
+  if (compact) return admin
+    ? <Button variant="outline" size="icon" aria-label="نمای کاربر" title="نمای کاربر" onClick={() => nav('/')}><LayoutGrid className="size-4" /></Button>
+    : <Button variant="outline" size="icon" aria-label="پنل مدیریت" title="پنل مدیریت" onClick={() => nav('/admin')}><Shield className="size-4" /></Button>;
+  return admin
+    ? <Button variant="outline" size="sm" onClick={() => nav('/')}><LayoutGrid className="size-4" />نمای کاربر</Button>
+    : <Button variant="outline" size="sm" onClick={() => nav('/admin')}><Shield className="size-4" />پنل مدیریت</Button>;
+}
+
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const { can, canAny } = useAuth();
   const loc = useLocation();
   const nav = useNavigate();
-  const isActive = (to: string) => (to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(to));
+  const admin = isAdminPath(loc.pathname);
+  const sections = admin ? ADMIN_NAV : USER_NAV;
+  const isActive = (to: string, end?: boolean) => (to === '/' || end ? loc.pathname === to : loc.pathname.startsWith(to));
   return (
     <>
-      {NAV.map((g, gi) => {
+      {sections.map((g, gi) => {
         const items = g.items.filter((i) => !i.perms || (i.any ? canAny(...i.perms) : can(...i.perms)));
         if (!items.length) return null;
         return (
           <React.Fragment key={gi}>
             <SidebarGroup title={g.title}>
               {items.map((i) => (
-                <SidebarItem key={i.to} href={i.to} icon={i.icon} label={i.label} active={isActive(i.to) && !(i.to === '/dashboards' && loc.search.includes('group='))}
+                <SidebarItem key={i.to} href={i.to} icon={i.icon} label={i.label} active={isActive(i.to, i.end) && !(i.to === '/dashboards' && loc.search.includes('group='))}
                   onClick={(e) => { e.preventDefault(); nav(i.to); onNavigate?.(); }} />
               ))}
             </SidebarGroup>
-            {gi === 0 && can('dashboards.view') && <GroupMenu onNavigate={onNavigate} />}
+            {!admin && gi === 0 && can('dashboards.view') && <GroupMenu onNavigate={onNavigate} />}
           </React.Fragment>
         );
       })}
@@ -124,13 +163,14 @@ export function AppLayout() {
   const nav = useNavigate();
   const [drawer, setDrawer] = React.useState(false);
   const loc = useLocation();
+  const admin = isAdminPath(loc.pathname);
   React.useEffect(() => setDrawer(false), [loc.pathname]);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[256px_1fr]">
       {/* Desktop sidebar — inline-start (right) */}
       <div className="sticky top-0 hidden h-dvh p-3 lg:block">
-        <Sidebar className="h-full w-full overflow-y-auto" header={<Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} />}
+        <Sidebar className={cn('h-full w-full overflow-y-auto', admin && 'border-brand/30')} header={<div className="space-y-2"><Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} />{admin && <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/15 px-2.5 py-0.5 text-[11px] font-medium text-brand"><Shield className="size-3" />پنل مدیریت</span>}</div>}
           footer={<p className="pb-1 text-[11px] text-muted-foreground">نسخه ۱٫۰</p>}>
           <Nav />
         </Sidebar>
@@ -153,8 +193,11 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border bg-background/85 px-4 backdrop-blur lg:px-8">
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label="باز کردن منو" onClick={() => setDrawer(true)}><Menu className="size-5" /></Button>
-          <div className="lg:hidden"><Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} /></div>
+          <div className="min-w-0 lg:hidden [&_.text-\[11px\]]:hidden sm:[&_.text-\[11px\]]:block"><Brand orgName={orgName} appName={appName} logoUrl={branding.logoUrl} /></div>
+          {admin && <span className="hidden items-center gap-1.5 text-sm font-medium lg:flex"><Shield className="size-4 text-brand" />پنل مدیریت</span>}
           <div className="flex-1" />
+          <div className="hidden sm:block"><ViewSwitch /></div>
+          <div className="sm:hidden"><ViewSwitch compact /></div>
           <Button variant="ghost" size="icon" aria-label={theme === 'dark' ? 'حالت روشن' : 'حالت تیره'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
             {theme === 'dark' ? <Sun className="size-5" strokeWidth={1.5} /> : <Moon className="size-5" strokeWidth={1.5} />}
           </Button>

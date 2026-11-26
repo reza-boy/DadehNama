@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Plus, ShieldCheck, Save, Trash2, Users, Lock } from 'lucide-react';
+import { Plus, ShieldCheck, Save, Trash2, Users, Lock, Copy } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { get, post, patch, del } from '@/lib/api';
 import { cn, fa } from '@/lib/utils';
@@ -27,6 +27,7 @@ export default function RolesPage() {
   const [error, setError] = React.useState<any>(null);
   const [creating, setCreating] = React.useState(false);
   const [newName, setNewName] = React.useState('');
+  const [basePerms, setBasePerms] = React.useState<string[] | null>(null);
   const [deleting, setDeleting] = React.useState(false);
 
   const role = roles.data?.roles.find((r) => r.id === selected);
@@ -52,7 +53,7 @@ export default function RolesPage() {
   return (
     <>
       <PageHeader title="نقش‌ها و مجوزها" description="هر کاربر می‌تواند چند نقش داشته باشد و مجوزهایش مجموع مجوزهای نقش‌هاست. دسترسی به هر داشبورد، دیتاست و اتصال هم جداگانه قابل محدودسازی است."
-        actions={manage && <Button onClick={() => { setNewName(''); setCreating(true); }}><Plus className="size-4" />نقش جدید</Button>} />
+        actions={manage && <Button onClick={() => { setNewName(''); setBasePerms(null); setCreating(true); }}><Plus className="size-4" />نقش جدید</Button>} />
       <ErrorBox error={roles.error} />
       {!roles.data ? <LoadingBlock rows={5} /> : (
         <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -73,6 +74,7 @@ export default function RolesPage() {
             <div className="min-w-0 space-y-6">
               <SectionCard title={role.name} description={role.isSystem ? 'نقش پیش‌فرض سیستم؛ قابل حذف نیست.' : undefined}
                 actions={manage && <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => { setNewName(`${role.name} (کپی)`); setBasePerms(role.permissions); setCreating(true); }}><Copy className="size-4" />نقش جدید از روی این</Button>
                   <Button onClick={save} disabled={!dirty || locked}><Save className="size-4" />ذخیره تغییرات</Button>
                   {!role.isSystem && <Button variant="ghost" size="icon" aria-label="حذف نقش" onClick={() => setDeleting(true)}><Trash2 className="size-4" /></Button>}
                 </div>}>
@@ -116,9 +118,9 @@ export default function RolesPage() {
           )}
         </div>
       )}
-      <Dialog open={creating} onOpenChange={setCreating} title="نقش جدید" description="بعد از ساخت، مجوزهای نقش را در ماتریس انتخاب کنید."
+      <Dialog open={creating} onOpenChange={setCreating} title="نقش جدید" description={basePerms ? 'نقش جدید با همان مجوزها ساخته می‌شود؛ سپس آن را در ماتریس تغییر دهید. فقط مجوزهایی را می‌توانید بدهید که خودتان دارید.' : 'بعد از ساخت، مجوزهای نقش را در ماتریس انتخاب کنید. فقط مجوزهایی را می‌توانید بدهید که خودتان دارید.'}
         footer={<Button disabled={!newName.trim()} onClick={async () => {
-          try { const r = await post('/roles', { name: newName, permissions: ['dashboards.view'] }); setCreating(false); roles.reload(); setSelected(r.role.id); } catch (e: any) { toast({ title: 'ساخت نقش ممکن نشد', description: e.message, variant: 'error' }); }
+          try { const r = await post('/roles', { name: newName, permissions: basePerms || ['dashboards.view'] }); setCreating(false); roles.reload(); setSelected(r.role.id); } catch (e: any) { toast({ title: 'ساخت نقش ممکن نشد', description: e.message, variant: 'error' }); }
         }}>ساخت نقش</Button>}>
         <Field label="نام نقش" htmlFor="nr"><Input id="nr" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="مثلاً مدیران مالی" /></Field>
       </Dialog>

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { publicBranding, logoFile } from '../lib/branding.js';
 import { groupRef } from '../lib/groups.js';
-import { one, run, getSettings } from '../store.js';
+import { one, all, run, getSettings } from '../store.js';
 import { HttpError, badRequest } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { authenticate, issueSession, clearSession, verifyPassword, hashPassword, validatePassword, loadUserContext } from '../auth/session.js';
@@ -107,9 +107,26 @@ auth.post('/change-password', async (req, res) => {
   res.json({ user: serializeMe(loadUserContext(user.id)) });
 });
 
+/** Profile extras: last sign-ins and what the user can open. */
+auth.get('/profile', (req, res) => {
+  const u = one('SELECT last_login_at, password_changed_at, created_at FROM users WHERE id = ?', req.user.id);
+  // failed attempts are logged before anyone is signed in, so match them by target too
+  const logins = all("SELECT created_at AS at, ip, action FROM audit_log WHERE action IN ('auth.login', 'auth.login_failed') AND (user_id = ? OR (target_type = 'user' AND CAST(target_id AS INTEGER) = ?)) ORDER BY id DESC LIMIT 8", req.user.id, req.user.id);
+  res.json({ lastLoginAt: u.last_login_at, passwordChangedAt: u.password_changed_at, createdAt: u.created_at, logins });
+});
+
+/** Sign out every other device: bump the token version and re-issue this session. */
+auth.post('/logout-others', (req, res) => {
+  run('UPDATE users SET token_version = token_version + 1 WHERE id = ?', req.user.id);
+  issueSession(res, one('SELECT * FROM users WHERE id = ?', req.user.id));
+  audit(req, 'auth.logout_others', 'user', req.user.id);
+  res.json({ ok: true });
+});
+
 auth.patch('/profile', (req, res) => {
-  const { fullName, locale, theme } = req.body || {};
+  const { fullName, locale, theme, department } = req.body || {};
   if (fullName !== undefined && !String(fullName).trim()) throw badRequest('نام نمی‌تواند خالی باشد');
+  if (department !== undefined) run("UPDATE users SET department = ?, updated_at = datetime('now') WHERE id = ?", String(department || '').trim().slice(0, 120) || null, req.user.id);
   run(`UPDATE users SET full_name = COALESCE(?, full_name), locale = COALESCE(?, locale), theme = COALESCE(?, theme), theme_chosen = CASE WHEN ? IS NULL THEN theme_chosen ELSE 1 END, updated_at = datetime('now') WHERE id = ?`,
     fullName ? String(fullName).trim().slice(0, 120) : null,
     ['fa', 'en'].includes(locale) ? locale : null,

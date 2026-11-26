@@ -32,6 +32,28 @@ function cleanAttributes(a) {
   return out;
 }
 
+/**
+ * No privilege escalation: a user may only grant roles whose permissions they hold themselves,
+ * and may not edit someone who holds permissions they do not have (e.g. a user-manager vs. an admin).
+ */
+function permsOfRoles(roleIds) {
+  const ids = [...new Set((roleIds || []).map(Number))];
+  if (!ids.length) return new Set();
+  return new Set(all(`SELECT permissions FROM roles WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids).flatMap((r) => parseJSON(r.permissions, [])));
+}
+function assertWithin(actor, perms, message) {
+  const extra = [...perms].filter((p) => !actor.permissions.has(p));
+  if (extra.length) throw forbidden(message);
+}
+function assertGrantable(actor, roleIds) {
+  assertWithin(actor, permsOfRoles(roleIds), 'نمی‌توانید نقشی با دسترسی بیشتر از دسترسی خودتان به کاربر بدهید');
+}
+function assertManageable(actor, userId) {
+  if (userId === actor.id) return;
+  const current = all('SELECT role_id FROM user_roles WHERE user_id = ?', userId).map((r) => r.role_id);
+  assertWithin(actor, permsOfRoles(current), 'این کاربر دسترسی‌هایی بیشتر از شما دارد و فقط مدیری هم‌سطح او می‌تواند تغییرش دهد');
+}
+
 /** Every user belongs to exactly one organisational group. */
 function cleanGroup(raw, { required }) {
   if (raw === undefined && !required) return undefined;
@@ -84,6 +106,7 @@ users.post('/', requirePerm('users.manage'), async (req, res) => {
   if (!String(b.fullName || '').trim()) throw badRequest('نام و نام خانوادگی الزامی است');
   if (one('SELECT id FROM users WHERE username = ? OR email = ?', username, email)) throw badRequest('این نام کاربری یا ایمیل قبلاً ثبت شده است');
   const groupId = cleanGroup(b.groupId, { required: true });
+  assertGrantable(req.user, b.roleIds);
   const generated = !b.password;
   const password = b.password || `Pr${randomToken(9)}9`;
   if (!generated) validatePassword(password);
@@ -109,6 +132,8 @@ users.patch('/:id', requirePerm('users.manage'), (req, res) => {
   if (!['active', 'disabled'].includes(status)) throw badRequest('وضعیت نامعتبر است');
   if (u.id === req.user.id && status !== 'active') throw badRequest('نمی‌توانید حساب خودتان را غیرفعال کنید');
   const roleIds = b.roleIds !== undefined ? b.roleIds : all('SELECT role_id FROM user_roles WHERE user_id = ?', u.id).map((r) => r.role_id);
+  assertManageable(req.user, u.id);
+  if (b.roleIds !== undefined) assertGrantable(req.user, b.roleIds);
   assertAdminRemains(u.id, roleIds, status);
   const groupId = cleanGroup(b.groupId, { required: false });
   tx(() => {
@@ -131,6 +156,7 @@ users.patch('/:id', requirePerm('users.manage'), (req, res) => {
 users.post('/:id/reset-password', requirePerm('users.manage'), async (req, res) => {
   const u = one('SELECT * FROM users WHERE id = ?', req.params.id);
   if (!u) throw notFound('کاربر یافت نشد');
+  assertManageable(req.user, u.id);
   const password = req.body?.password || `Pr${randomToken(9)}9`;
   if (req.body?.password) validatePassword(password);
   run("UPDATE users SET password_hash = ?, must_change_password = 1, failed_attempts = 0, locked_until = NULL, token_version = token_version + 1, updated_at = datetime('now') WHERE id = ?",

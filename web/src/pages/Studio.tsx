@@ -70,7 +70,7 @@ function NewDashboard({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
   );
 }
 
-function ProjectCard({ d, to, extra }: { d: any; to: string; extra?: React.ReactNode }) {
+export function ProjectCard({ d, to, extra }: { d: any; to: string; extra?: React.ReactNode }) {
   const st = studioState(d);
   return (
     <Link to={to} className="group flex flex-col gap-3 rounded-surface border border-border bg-card p-5 transition-colors hover:border-foreground/25">

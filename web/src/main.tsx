@@ -13,6 +13,7 @@ import ChangePasswordPage from '@/pages/ChangePassword';
 import OverviewPage from '@/pages/Overview';
 import StudioPage from '@/pages/Studio';
 import GroupsPage from '@/pages/Groups';
+import AdminHomePage, { AdminReviewsPage } from '@/pages/AdminHome';
 import StudioEditPage from '@/pages/StudioEdit';
 import DashboardsPage from '@/pages/Dashboards';
 import DashboardViewPage from '@/pages/DashboardView';
@@ -62,6 +63,8 @@ function App() {
         <Route path="datasets/:id" element={<Guard perms={['datasets.view']}><DatasetEditPage /></Guard>} />
         <Route path="etl" element={<Guard perms={['etl.view']}><EtlPage /></Guard>} />
         <Route path="etl/:id" element={<Guard perms={['etl.view']}><PipelineEditPage /></Guard>} />
+        <Route path="admin" element={<Guard perms={['dashboards.approve', 'users.view', 'groups.manage', 'roles.view', 'connections.view', 'datasets.view', 'etl.view', 'monitoring.view', 'audit.view', 'settings.manage']} any><AdminHomePage /></Guard>} />
+        <Route path="admin/reviews" element={<Guard perms={['dashboards.approve']}><AdminReviewsPage /></Guard>} />
         <Route path="admin/groups" element={<Guard perms={['groups.manage']}><GroupsPage /></Guard>} />
         <Route path="admin/users" element={<Guard perms={['users.view']}><UsersPage /></Guard>} />
         <Route path="admin/roles" element={<Guard perms={['roles.view']}><RolesPage /></Guard>} />
@@ -71,7 +74,7 @@ function App() {
         <Route path="admin/settings" element={<Guard perms={['settings.manage']}><SettingsPage /></Guard>} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="studio" element={<Guard perms={['studio.use']}><StudioPage /></Guard>} />
-        <Route path="studio/:id" element={<Guard perms={['studio.use']}><StudioEditPage /></Guard>} />
+        <Route path="studio/:id" element={<Guard perms={['studio.use', 'dashboards.approve']} any><StudioEditPage /></Guard>} />
         <Route path="kit" element={<Guard perms={['dashboards.upload', 'dashboards.bind', 'datasets.manage']} any><KitPage /></Guard>} />
         <Route path="*" element={<EmptyState title="صفحه پیدا نشد" description="نشانی را بررسی کنید یا از منوی کناری یک بخش را انتخاب کنید." />} />
       </Route>

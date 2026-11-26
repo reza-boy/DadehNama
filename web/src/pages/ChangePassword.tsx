@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { landingFor } from './Login';
 import { useNavigate } from 'react-router-dom';
 import { KeyRound } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -56,7 +57,7 @@ export default function ChangePasswordPage() {
             {me?.mustChangePassword ? 'برای امنیت حساب، پیش از ادامه باید رمز عبور موقت خود را عوض کنید.' : 'رمز عبور خود را تغییر دهید.'}
           </p>
         </div>
-        <PasswordForm submitLabel="ذخیره و ادامه" onDone={() => nav('/', { replace: true })} />
+        <PasswordForm submitLabel="ذخیره و ادامه" onDone={() => nav(landingFor(me?.permissions || []), { replace: true })} />
       </Card>
     </div>
   );

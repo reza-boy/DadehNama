@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { one, all, run } from '../store.js';
-import { badRequest, notFound, parseJSON } from '../lib/http.js';
+import { badRequest, notFound, forbidden, parseJSON } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { requirePerm } from '../auth/session.js';
 import { ALL_PERMISSIONS, PERMISSION_GROUPS } from '../auth/permissions.js';
@@ -28,6 +28,11 @@ roles.get('/', requirePerm('roles.view'), (_req, res) => {
   res.json({ roles: all('SELECT * FROM roles ORDER BY is_system DESC, id').map(serialize) });
 });
 
+function assertWithinOwn(actor, perms, message = 'نمی‌توانید دسترسی‌ای بدهید که خودتان ندارید') {
+  const extra = (perms || []).filter((p) => !actor.permissions.has(p));
+  if (extra.length) throw forbidden(`${message} (${extra.join('، ')})`);
+}
+
 roles.get('/:id', requirePerm('roles.view'), (req, res) => {
   const r = one('SELECT * FROM roles WHERE id = ?', req.params.id);
   if (!r) throw notFound('نقش یافت نشد');
@@ -39,6 +44,7 @@ roles.post('/', requirePerm('roles.manage'), (req, res) => {
   const { name, description, permissions } = req.body || {};
   if (!String(name || '').trim()) throw badRequest('نام نقش الزامی است');
   if (one('SELECT id FROM roles WHERE name = ?', String(name).trim())) throw badRequest('نقشی با این نام وجود دارد');
+  assertWithinOwn(req.user, cleanPerms(permissions || []));
   const r = run('INSERT INTO roles (name, description, permissions) VALUES (?, ?, ?)', String(name).trim(), description || null, JSON.stringify(cleanPerms(permissions || [])));
   audit(req, 'role.created', 'role', r.lastInsertRowid, { name, permissions });
   res.status(201).json({ role: serialize(one('SELECT * FROM roles WHERE id = ?', r.lastInsertRowid)) });
@@ -51,6 +57,9 @@ roles.patch('/:id', requirePerm('roles.manage'), (req, res) => {
   let perms = b.permissions !== undefined ? cleanPerms(b.permissions) : parseJSON(r.permissions, []);
   // The built-in administrator role always keeps every permission (prevents lock-out).
   if (r.is_system === 2) perms = ALL_PERMISSIONS;
+  // you can only edit roles you could have created yourself, and only within your own permissions
+  assertWithinOwn(req.user, parseJSON(r.permissions, []), 'این نقش دسترسی‌هایی بیشتر از شما دارد و قابل ویرایش توسط شما نیست');
+  assertWithinOwn(req.user, perms);
   const name = b.name !== undefined ? String(b.name).trim() : r.name;
   if (!name) throw badRequest('نام نقش الزامی است');
   if (one('SELECT id FROM roles WHERE name = ? AND id != ?', name, r.id)) throw badRequest('نقشی با این نام وجود دارد');
@@ -63,6 +72,7 @@ roles.delete('/:id', requirePerm('roles.manage'), (req, res) => {
   const r = one('SELECT * FROM roles WHERE id = ?', req.params.id);
   if (!r) throw notFound('نقش یافت نشد');
   if (r.is_system) throw badRequest('نقش‌های پیش‌فرض سیستم قابل حذف نیستند');
+  assertWithinOwn(req.user, parseJSON(r.permissions, []), 'این نقش دسترسی‌هایی بیشتر از شما دارد و قابل حذف توسط شما نیست');
   run('DELETE FROM roles WHERE id = ?', r.id);
   run("DELETE FROM resource_access WHERE principal_type = 'role' AND principal_id = ?", r.id);
   audit(req, 'role.deleted', 'role', r.id, { name: r.name });

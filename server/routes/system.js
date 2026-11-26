@@ -123,6 +123,22 @@ system.get('/principals', requireAnyPerm('dashboards.upload', 'dashboards.publis
   });
 });
 
+/** Admin landing page: one number per area, only for areas the viewer may manage. */
+system.get('/admin-summary', (req, res) => {
+  const c = (perm) => can(req.user, perm);
+  const out = {};
+  if (c('dashboards.approve')) out.pendingReviews = one("SELECT COUNT(*) n FROM dashboards WHERE review_state = 'pending'").n;
+  if (c('users.view')) out.users = { total: one('SELECT COUNT(*) n FROM users').n, active: one("SELECT COUNT(*) n FROM users WHERE status = 'active'").n, withoutGroup: one('SELECT COUNT(*) n FROM users WHERE group_id IS NULL').n };
+  if (c('groups.manage')) out.groups = { total: one('SELECT COUNT(*) n FROM groups').n, unfiledDashboards: one('SELECT COUNT(*) n FROM dashboards WHERE group_id IS NULL').n };
+  if (c('roles.view')) out.roles = one('SELECT COUNT(*) n FROM roles').n;
+  if (c('connections.view')) out.connections = { total: one('SELECT COUNT(*) n FROM connections').n, failing: one("SELECT COUNT(*) n FROM connections WHERE last_test_status = 'failed'").n };
+  if (c('datasets.view')) out.datasets = one('SELECT COUNT(*) n FROM datasets').n;
+  if (c('etl.view')) out.pipelines = { total: one('SELECT COUNT(*) n FROM pipelines').n, failed24h: one("SELECT COUNT(*) n FROM pipeline_runs WHERE status = 'failed' AND started_at >= datetime('now', '-1 day')").n };
+  if (c('monitoring.view')) out.errors24h = one("SELECT COUNT(*) n FROM error_log WHERE ts >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day')").n;
+  out.dashboards = { published: one("SELECT COUNT(*) n FROM dashboards WHERE status = 'published'").n, drafts: one("SELECT COUNT(*) n FROM dashboards WHERE status != 'published'").n };
+  res.json(out);
+});
+
 system.get('/overview', (req, res) => {
   const u = req.user;
   const dashboards = all('SELECT * FROM dashboards').filter((d) => dashboardAccess(u, d));
