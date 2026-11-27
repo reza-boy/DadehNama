@@ -13,3 +13,16 @@ export function parseJSON(value, fallback) {
   if (value == null || value === '') return fallback;
   try { return JSON.parse(value); } catch { return fallback; }
 }
+
+/**
+ * TRUST_PROXY from the environment → Express "trust proxy" value.
+ * Empty / false / 0 / off / no → undefined (leave Express default); true / on / yes → true;
+ * an integer → hop count; anything else (IP list, subnet, "loopback") is passed through.
+ */
+export function parseTrustProxy(raw) {
+  const v = String(raw ?? '').trim();
+  if (!v || /^(false|0|off|no)$/i.test(v)) return undefined;
+  if (/^(true|on|yes)$/i.test(v)) return true;
+  if (/^\d+$/.test(v)) return Number(v);
+  return v;
+}

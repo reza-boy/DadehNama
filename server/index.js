@@ -7,7 +7,7 @@ import cookieParser from 'cookie-parser';
 import { config } from './config.js';
 import { migrate } from './store.js';
 import { seed, sampleDashboardZip } from './seed.js';
-import { HttpError } from './lib/http.js';
+import { HttpError, parseTrustProxy } from './lib/http.js';
 import { requestId, logError, pruneLogs } from './lib/monitor.js';
 import { authenticate } from './auth/session.js';
 import { hostedHandler } from './hosting/serve.js';
@@ -38,7 +38,8 @@ export async function createApp() {
 
   const app = express();
   app.disable('x-powered-by');
-  if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? true : process.env.TRUST_PROXY);
+  const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
+  if (trustProxy !== undefined) app.set('trust proxy', trustProxy);
   app.use(compression());
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));

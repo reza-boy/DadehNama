@@ -596,3 +596,11 @@ test('section data supervisor approves publish requests for their own section on
   assert.equal((await sup.post(`/api/studio/projects/${p.id}/approve`, { note: 'تایید ناظر داده' })).status, 200);
   void builderId;
 });
+
+test('TRUST_PROXY values from .env never crash startup', async () => {
+  const { parseTrustProxy } = await import('../server/lib/http.js');
+  for (const v of [undefined, '', 'false', 'FALSE', '0', 'off', 'no']) assert.equal(parseTrustProxy(v), undefined, String(v));
+  for (const v of ['true', 'on', 'yes']) assert.equal(parseTrustProxy(v), true);
+  assert.equal(parseTrustProxy('1'), 1);
+  assert.equal(parseTrustProxy('loopback, 10.0.0.0/8'), 'loopback, 10.0.0.0/8');
+});
